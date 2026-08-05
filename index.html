@@ -63,6 +63,9 @@
   .muted { color: #6f7883; font-size: 11px; margin-top: 4px; }
   .head { color: #9aa3ad; font-size: 11px; text-transform: uppercase;
     letter-spacing: .04em; margin: 10px 0 2px; }
+  .help { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 3px;
+    padding: 0; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1;
+    vertical-align: middle; }
   .strong { color: #cdd3da; font-size: 12px; margin: 3px 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .warn { color: #e08a7a; }
@@ -245,10 +248,9 @@
   </section>
   <!-- 3. Getting an army onto the table -->
   <section data-panel="army">
-    <div class="head">Import army list</div>
+    <div class="head">Import army list <button class="help" id="import-help" type="button"
+      aria-label="Army list import help">?</button></div>
     <textarea id="army" style="min-height:80px"></textarea>
-    <div class="muted" id="deploy-hint">You created the session, so your army deploys in the
-      top left corner.</div>
     <label for="isize" id="isize-label">Default base size</label>
     <select id="isize"></select>
     <label class="check"><input type="checkbox" id="ireplace" checked> Replace the current table</label>
@@ -265,7 +267,6 @@
     <label for="pname">Save current as profile</label>
     <input id="pname" placeholder="Ghazgkhull 3000">
     <div class="row" style="margin-top:6px"><button id="psave">Save profile</button></div>
-    <div class="muted" id="pinfo"></div>
 
     <hr>
     <div class="head">Load table</div>
@@ -299,9 +300,6 @@
         <button class="danger" id="tmpl-clear">Clear my templates</button>
       </div>
     </div>
-
-    <div id="sel-empty" class="muted">Nothing selected. Click a stand, or double click for its
-      whole formation.</div>
 
   </section>
 </div>
@@ -2143,9 +2141,14 @@ function applyGameToPanel() {
   $('del').textContent = `Delete ${v.models}`;
   $('add-head').textContent = `Add one ${v.model.toLowerCase()}`;
   $('isize-label').textContent = `Default ${v.model.toLowerCase()} size`;
-  $('army').placeholder = GAME.listFormat === 'w40k'
-    ? 'Xenos - Orks - Dread Mob, More Dakka!\n\nBoss Snikrot (75pts)\n10x Boyz (75pts)\n6x Killa Kans (240pts)'
-    : 'MEKBOY GUNZMOB [195]\n5 Big Gunz, 2 Flakwagon';
+  const importHelp = GAME.listFormat === 'w40k'
+    ? "Paste the Warhammer 40,000 app's SHORT export. One unit per line, for example: 10x Boyz (75pts)."
+    : GAME.listFormat === 'netea'
+      ? "Paste Adam77's plain-text export. One formation per line, for example: MEKBOY GUNZMOB [195]."
+      : 'Army-list import is available for the supported rulesets.';
+  $('import-help').title = importHelp;
+  $('import-help').setAttribute('aria-label', importHelp);
+  $('army').placeholder = '';
   for (const key of ['speed', 'dc']) {
     const st = statOf(key);
     const wrap = $(`${key}-wrap`);
@@ -2543,7 +2546,6 @@ function syncForm() {
   const picked = selBases(), b = lead();
   syncOwnership(picked);
   $('inspector').hidden = !b;                  // no selection, no panel in the way
-  $('sel-empty').hidden = !!b;
   $('sel-form').hidden = !b;
   syncFormationBox();
   if (!b) return;
@@ -2684,10 +2686,6 @@ function syncProfiles(keepName) {
   } else if (list.some(p => p.name === wanted)) {
     $('plist').value = wanted;
   }
-  const n = Object.keys(modelSpecs()).length;
-  $('pinfo').textContent = listText
-    ? `Current table: ${n} model type(s) on record.`
-    : 'Current table came from no army list, so a profile would hold no list.';
 }
 
 $('psave').addEventListener('click', () => {
@@ -2787,9 +2785,6 @@ const netStatus = t => { $('net-status').textContent = t; };
 
 function setRole(role) {
   netRole = role;
-  $('deploy-hint').textContent = role === 'guest'
-    ? 'You joined, so your army deploys in the bottom right corner.'
-    : 'You created the session, so your army deploys in the top left corner.';
 }
 
 function chatLine(kind, who, text) {
