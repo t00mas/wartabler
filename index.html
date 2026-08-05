@@ -155,7 +155,15 @@
     <label class="check"><input type="checkbox" id="tlock"> Lock terrain against dragging</label>
 
     <hr>
-    <div class="head">Terrain setups</div>
+    <div id="official-layouts" hidden>
+      <div class="head">Official layouts</div>
+      <select id="official-layout"></select>
+      <div class="row" style="margin-top:6px"><button class="primary" id="official-load">Load layout</button></div>
+      <p class="muted">A ready made table for this game. Loading one replaces the terrain and
+        leaves both armies where they stand.</p>
+      <hr>
+    </div>
+    <div class="head">Your terrain setups</div>
     <select id="tslist"></select>
     <div class="row" style="margin-top:6px">
       <button class="primary" id="tsload">Load</button>
@@ -166,13 +174,6 @@
     <input id="tsname" placeholder="Ash waste with ruins">
     <div class="row" style="margin-top:6px"><button id="tssave">Save setup</button></div>
     <div class="muted" id="tsinfo"></div>
-
-    <div id="official-layouts" hidden>
-      <hr>
-      <div class="head">Official layouts</div>
-      <select id="official-layout"></select>
-      <div class="row" style="margin-top:6px"><button class="primary" id="official-load">Load layout</button></div>
-    </div>
 
     <hr>
     <div class="head" id="add-head">Add one base</div>
@@ -399,6 +400,390 @@
     </div>
 </div>
 
+
+<!-- Layout catalogues. Editing one is data entry, not a code change. They are
+     embedded rather than fetched so that opening this file locally works too. -->
+<script type="application/json" id="layouts-netea">
+{
+  "format": "wartabler/layouts",
+  "version": 1,
+  "game": "netea",
+  "layouts": [
+    {
+      "id": "city-crossroads",
+      "name": "NetEA City Crossroads",
+      "board": {
+        "w": 1829,
+        "h": 1219,
+        "texture": "dust",
+        "seed": 579683,
+        "grid": true
+      },
+      "pieces": [
+        {
+          "kind": "wall",
+          "x": -452,
+          "y": -150,
+          "w": 300,
+          "h": 10,
+          "rot": 315
+        },
+        {
+          "kind": "wall",
+          "x": 453,
+          "y": 150,
+          "w": 300,
+          "h": 10,
+          "rot": 315
+        },
+        {
+          "kind": "ruins",
+          "x": 600,
+          "y": 300,
+          "w": 200,
+          "h": 200,
+          "rot": 180
+        },
+        {
+          "kind": "ruins",
+          "x": -600,
+          "y": -300,
+          "w": 200,
+          "h": 200,
+          "rot": 0
+        },
+        {
+          "kind": "crater",
+          "x": -300,
+          "y": 200,
+          "w": 200,
+          "h": 200,
+          "rot": 0
+        },
+        {
+          "kind": "crater",
+          "x": 300,
+          "y": -200,
+          "w": 200,
+          "h": 200,
+          "rot": 0
+        },
+        {
+          "kind": "water",
+          "x": 600,
+          "y": -350,
+          "w": 400,
+          "h": 100,
+          "rot": 0
+        },
+        {
+          "kind": "water",
+          "x": -600,
+          "y": 350,
+          "w": 400,
+          "h": 100,
+          "rot": 0
+        },
+        {
+          "kind": "woods",
+          "x": -190,
+          "y": -400,
+          "w": 300,
+          "h": 200,
+          "rot": 0
+        },
+        {
+          "kind": "woods",
+          "x": 190,
+          "y": 400,
+          "w": 300,
+          "h": 200,
+          "rot": 0
+        },
+        {
+          "kind": "building",
+          "x": 70,
+          "y": -170,
+          "w": 80,
+          "h": 60,
+          "rot": 270
+        },
+        {
+          "kind": "building",
+          "x": -70,
+          "y": 170,
+          "w": 80,
+          "h": 60,
+          "rot": 90
+        },
+        {
+          "kind": "wall",
+          "x": 190,
+          "y": 255,
+          "w": 300,
+          "h": 10,
+          "rot": 0
+        },
+        {
+          "kind": "wall",
+          "x": -190,
+          "y": -255,
+          "w": 300,
+          "h": 10,
+          "rot": 0
+        },
+        {
+          "kind": "crater",
+          "x": -95,
+          "y": -175,
+          "w": 110,
+          "h": 90,
+          "rot": 180
+        },
+        {
+          "kind": "crater",
+          "x": 95,
+          "y": 175,
+          "w": 110,
+          "h": 90,
+          "rot": 0
+        },
+        {
+          "kind": "hill",
+          "x": 280,
+          "y": 115,
+          "w": 220,
+          "h": 150,
+          "rot": 0
+        },
+        {
+          "kind": "hill",
+          "x": -280,
+          "y": -115,
+          "w": 220,
+          "h": 150,
+          "rot": 180
+        },
+        {
+          "kind": "building",
+          "x": -198,
+          "y": 66,
+          "w": 80,
+          "h": 60,
+          "rot": 0
+        },
+        {
+          "kind": "building",
+          "x": 199,
+          "y": -66,
+          "w": 80,
+          "h": 60,
+          "rot": 180
+        },
+        {
+          "kind": "ruins",
+          "x": -96,
+          "y": -81,
+          "w": 120,
+          "h": 90,
+          "rot": 180
+        },
+        {
+          "kind": "ruins",
+          "x": -96,
+          "y": 81,
+          "w": 120,
+          "h": 90,
+          "rot": 0
+        },
+        {
+          "kind": "ruins",
+          "x": 96,
+          "y": 81,
+          "w": 120,
+          "h": 90,
+          "rot": 0
+        },
+        {
+          "kind": "ruins",
+          "x": 96,
+          "y": -81,
+          "w": 120,
+          "h": 90,
+          "rot": 180
+        },
+        {
+          "kind": "road",
+          "x": 0,
+          "y": 0,
+          "w": 1219,
+          "h": 66,
+          "rot": 90
+        },
+        {
+          "kind": "road",
+          "x": 0,
+          "y": 0,
+          "w": 1829,
+          "h": 66,
+          "rot": 0
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script type="application/json" id="layouts-w40k">
+{
+  "format": "wartabler/layouts",
+  "version": 1,
+  "game": "w40k",
+  "layouts": [
+    {
+      "id": "th-th-a",
+      "name": "Take and Hold vs Take and Hold (Layout A)",
+      "board": {
+        "w": 1524,
+        "h": 1117.6,
+        "texture": "dust",
+        "seed": 9385249,
+        "grid": true
+      },
+      "pieces": [
+        {
+          "kind": "zone",
+          "x": 283.2,
+          "y": 360.9,
+          "w": 292.1,
+          "h": 177.8,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": 371.9,
+          "y": -379.5,
+          "w": 63.5,
+          "h": 254,
+          "rot": 0
+        },
+        {
+          "kind": "zone-tri-m",
+          "x": -13.9,
+          "y": 0.9,
+          "w": 203.2,
+          "h": 292.1,
+          "rot": 0
+        },
+        {
+          "kind": "zone-tri-m",
+          "x": -14.4,
+          "y": 0.1,
+          "w": 203.2,
+          "h": 292.1,
+          "rot": 180
+        },
+        {
+          "kind": "zone",
+          "x": 290.5,
+          "y": 58.3,
+          "w": 50.8,
+          "h": 152.4,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -463.8,
+          "y": 107.4,
+          "w": 292.1,
+          "h": 177.8,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -285.2,
+          "y": -360.9,
+          "w": 292.1,
+          "h": 177.8,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -22.1,
+          "y": 379.5,
+          "w": 50.8,
+          "h": 152.4,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -134.6,
+          "y": 296.9,
+          "w": 152.4,
+          "h": 101.6,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -375.2,
+          "y": 378.5,
+          "w": 63.5,
+          "h": 254,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -482.7,
+          "y": -195.6,
+          "w": 101.6,
+          "h": 152.4,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": -291.5,
+          "y": -58.1,
+          "w": 50.8,
+          "h": 152.4,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": 462.5,
+          "y": -106.7,
+          "w": 292.1,
+          "h": 177.8,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": 21.3,
+          "y": -379.2,
+          "w": 50.8,
+          "h": 152.4,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": 133.9,
+          "y": -296.2,
+          "w": 152.4,
+          "h": 101.6,
+          "rot": 0
+        },
+        {
+          "kind": "zone",
+          "x": 480.4,
+          "y": 195.8,
+          "w": 101.6,
+          "h": 152.4,
+          "rot": 0
+        }
+      ]
+    }
+  ]
+}
+</script>
+
 <div id="move-bar">
   <b id="move-dist">0 cm</b>
   <span class="muted" id="move-limit"></span>
@@ -470,9 +855,9 @@ const TERRAIN_SETS = {
   ],
 };
 
-// Layout catalogues are static JSON files so that adding a new layout is data entry,
-// not a JavaScript change. See layouts/40k-11e.json.
-const OFFICIAL_LAYOUTS = { w40k: [] };
+// Layout catalogues are JSON data blocks near the end of this file, one per game. Adding a
+// layout is data entry, not a JavaScript change.
+const OFFICIAL_LAYOUTS = { w40k: [], netea: [] };
 const layoutsForGame = () => OFFICIAL_LAYOUTS[GAME.id] || [];
 
 let TERRAIN = TERRAIN_SHARED;
@@ -1123,13 +1508,18 @@ const writeProfiles = list => localStorage.setItem(PROFILE_KEY, JSON.stringify(l
 // Armies are deliberately left out, so you can drop any two armies onto a saved table.
 function makeTerrainSetup(name) {
   return {
-    format: TERRAIN_FORMAT, version: 1, name,
+    format: TERRAIN_FORMAT, version: 1, name, game: GAME.id,
     board: { w: board.w, h: board.h, texture: board.texture, seed: board.seed, grid: board.grid !== false },
     pieces: terrainPieces().map(b => ({
       kind: b.terrain, x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot,
     })),
   };
 }
+// A setup saved before setups carried a game tag has no game, so it stays visible
+// everywhere rather than disappearing.
+const setupIsForThisGame = p => !p.game || p.game === GAME.id;
+const setupsForGame = () => readSetups().filter(setupIsForThisGame);
+
 function readSetups() {
   try {
     const a = JSON.parse(localStorage.getItem(TERRAIN_KEY) || '[]');
@@ -2226,6 +2616,7 @@ function applyGameToPanel() {
   });
   fillTerrainLists();
   syncOfficialLayouts();
+  syncSetups();
   $('isize').value = String(Math.min(1, SIZES.length - 1));
   $('preset').value = String(Math.min(1, SIZES.length - 1));
 }
@@ -2350,27 +2741,34 @@ $('tkind2').addEventListener('change', () => {
 });
 
 function syncSetups(keepName) {
-  const list = readSetups();
+  const list = setupsForGame();
+  const others = readSetups().length - list.length;
   const wanted = keepName ?? $('tslist').value;
   $('tslist').innerHTML = '';
   list.forEach(p => {
     const o = document.createElement('option');
-    o.value = p.name; o.textContent = `${p.name} (${p.pieces.length} pieces)`;
+    o.value = p.name;
+    o.textContent = `${p.name} (${p.pieces.length} pieces)` + (p.game ? '' : ' — any game');
     $('tslist').appendChild(o);
   });
-  if (!list.length) $('tslist').insertAdjacentHTML('beforeend', '<option value="">No setups saved</option>');
-  else if (list.some(p => p.name === wanted)) $('tslist').value = wanted;
+  if (!list.length) {
+    $('tslist').insertAdjacentHTML('beforeend',
+      `<option value="">No setups saved for ${GAME.name}</option>`);
+  } else if (list.some(p => p.name === wanted)) {
+    $('tslist').value = wanted;
+  }
   const n = terrainPieces().length;
-  $('tsinfo').textContent = n ? `Current table: ${n} terrain piece(s).` : 'No terrain on the table yet.';
+  $('tsinfo').textContent = (n ? `Current table: ${n} terrain piece(s).` : 'No terrain on the table yet.') +
+    (others ? ` ${others} more saved under another game.` : '');
 }
 
 function syncOfficialLayouts() {
   const available = layoutsForGame();
   $('official-layouts').hidden = !available.length;
-  if (!available.length) return;
   const pick = $('official-layout');
   const selected = pick.value;
   pick.innerHTML = '';
+  if (!available.length) return;
   for (const layout of available) {
     const o = document.createElement('option');
     o.value = layout.id;
@@ -2380,11 +2778,13 @@ function syncOfficialLayouts() {
   if (available.some(layout => layout.id === selected)) pick.value = selected;
 }
 
-async function loadOfficialLayouts(game, url) {
+// Reading the embedded catalogue for one game. A fetch would fail on a file:// page, which
+// used to hide the layouts without saying why.
+function loadOfficialLayouts(game, elementId) {
+  const node = document.getElementById(elementId);
+  if (!node) return;
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
+    const data = JSON.parse(node.textContent);
     if (data.format !== 'wartabler/layouts' || data.version !== 1 || !Array.isArray(data.layouts)) {
       throw new Error('unexpected layout catalogue format');
     }
@@ -2393,8 +2793,7 @@ async function loadOfficialLayouts(game, url) {
       layout.board && Array.isArray(layout.pieces));
     syncOfficialLayouts();
   } catch (err) {
-    // A local file opened directly in a browser cannot fetch JSON. The hosted site can.
-    console.warn(`Could not load ${game} layouts:`, err);
+    console.warn(`Could not read the ${game} layouts:`, err);
   }
 }
 
@@ -2402,7 +2801,7 @@ $('tssave').addEventListener('click', () => {
   if (!bases.some(isTerrain)) { alert('Place some terrain first.'); return; }
   const name = ($('tsname').value || 'Table').trim();
   const list = readSetups();
-  const at = list.findIndex(p => p.name === name);
+  const at = list.findIndex(p => p.name === name && setupIsForThisGame(p));
   if (at !== -1 && !confirm(`Overwrite the setup "${name}"?`)) return;
   if (at === -1) list.push(makeTerrainSetup(name)); else list[at] = makeTerrainSetup(name);
   writeSetups(list);
@@ -2410,7 +2809,7 @@ $('tssave').addEventListener('click', () => {
 });
 
 $('tsload').addEventListener('click', () => {
-  const p = readSetups().find(x => x.name === $('tslist').value);
+  const p = setupsForGame().find(x => x.name === $('tslist').value);
   if (!p) { alert('Select a saved setup first.'); return; }
   try {
     const n = applyTerrainSetup(p);
@@ -2437,14 +2836,14 @@ $('official-load').addEventListener('click', () => {
 $('tsdel').addEventListener('click', () => {
   const name = $('tslist').value;
   if (!name || !confirm(`Delete the setup "${name}"?`)) return;
-  writeSetups(readSetups().filter(p => p.name !== name));
+  writeSetups(readSetups().filter(p => !(p.name === name && setupIsForThisGame(p))));
   syncSetups();
 });
 
 $('tsexport').addEventListener('click', () => {
-  const p = readSetups().find(x => x.name === $('tslist').value);
+  const p = setupsForGame().find(x => x.name === $('tslist').value);
   if (!p) { alert('Select a saved setup first.'); return; }
-  download(p, `${slug(p.name)}.netea-terrain.json`);
+  download(p, `${slug(p.name)}.wartabler-terrain.json`);
 });
 
 $('newgame').addEventListener('click', () => {
@@ -2840,9 +3239,15 @@ $('file').addEventListener('change', async () => {
     if (data.format === TERRAIN_FORMAT) {
       const n = applyTerrainSetup(data);
       const list = readSetups();
-      if (data.name && !list.some(p => p.name === data.name)) { list.push(data); writeSetups(list); }
-      syncSetups(data.name);
-      alert(`Loaded terrain setup "${data.name || 'unnamed'}": ${n} pieces.`);
+      const stamped = Object.assign({ game: GAME.id }, data);
+      if (stamped.name && !list.some(p => p.name === stamped.name && p.game === stamped.game)) {
+        list.push(stamped);
+        writeSetups(list);
+      }
+      syncSetups(stamped.name);
+      const foreign = data.game && GAMES[data.game] && data.game !== GAME.id
+        ? `\n\nIt was saved for ${GAMES[data.game].name}, so it is filed under that game.` : '';
+      alert(`Loaded terrain setup "${stamped.name || 'unnamed'}": ${n} pieces.` + foreign);
     } else if (data.format === PROFILE_FORMAT) {
       const r = applyProfile(data);
       const list = readProfiles();
@@ -3264,7 +3669,8 @@ syncBoardForm();
 syncProfiles();
 syncSetups();
 syncTemplateNote();
-void loadOfficialLayouts('w40k', 'layouts/40k-11e.json');
+loadOfficialLayouts('w40k', 'layouts-w40k');
+loadOfficialLayouts('netea', 'layouts-netea');
 if (listTitle) $('pname').value = listTitle;
 resize();
 if (fresh) fitBoard();
