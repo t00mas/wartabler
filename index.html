@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tabletop Sandbox</title>
+<title>Wartabler.com</title>
 <!-- Inline icon: keeps the page a single file with no favicon request to 404 on. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%234e4534'/%3E%3Crect x='3' y='6' width='10' height='4' rx='1' fill='%23c0392b'/%3E%3C/svg%3E">
 <style>
@@ -110,7 +110,7 @@
 <canvas id="c"></canvas>
 
 <div id="panel">
-  <h1 id="grip"><span id="app-title">Tabletop Sandbox</span> &#8942;&#8942;</h1>
+  <h1 id="grip"><span id="app-title">Wartabler.com</span> &#8942;&#8942;</h1>
   <nav id="tabs">
     <button data-tab="table" class="on">1 Table</button>
     <button data-tab="link">2 Link</button>
@@ -2133,7 +2133,7 @@ function applyGameToPanel() {
   $('counter-wrap').hidden = !hasCounter();
   $('counter-label').textContent = hasCounter() ? GAME.counters.name : '';
   $('form-head').textContent = v.group;
-  $('app-title').textContent = `Tabletop Sandbox: ${GAME.name}`;
+  $('app-title').textContent = `Wartabler.com: ${GAME.name}`;
   $('help-group').textContent = v.group.toLowerCase();
   $('fmake').textContent = 'Group';
   $('fbreak').textContent = `Ungroup these ${v.models}`;
