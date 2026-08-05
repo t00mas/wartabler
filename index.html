@@ -438,10 +438,10 @@
 // Scenery. A piece has a drawing style (kind) and a footprint. Styles are shared by every
 // ruleset; footprint sets can be ruleset specific, such as the 40k area terrain shapes.
 const TERRAIN_KINDS = ['woods', 'ruins', 'building', 'hill', 'crater', 'water', 'road', 'wall',
-                       'zone', 'zone-tri', 'zone-tri-m'];
+                       'crossroad', 'road-corner', 'zone', 'zone-tri', 'zone-tri-m'];
 const TERRAIN_LABEL = {
   woods: 'Woods', ruins: 'Ruins', building: 'Building', hill: 'Hill', crater: 'Crater field',
-  water: 'River or marsh', road: 'Road', wall: 'Wall or hedge',
+  water: 'River or marsh', road: 'Road', crossroad: 'Crossroads', 'road-corner': 'Road corner', wall: 'Wall or hedge',
   zone: 'Area zone', 'zone-tri': 'Area triangle', 'zone-tri-m': 'Area triangle, mirrored',
 };
 const TERRAIN_SHARED = [
@@ -452,6 +452,8 @@ const TERRAIN_SHARED = [
   { kind: 'crater',   name: 'Crater field',   w: 110, h: 90 },
   { kind: 'water',    name: 'River or marsh', w: 400, h: 70 },
   { kind: 'road',     name: 'Road',           w: 500, h: 35 },
+  { kind: 'crossroad', name: 'Crossroads',    w: 220, h: 220 },
+  { kind: 'road-corner', name: 'Road corner', w: 220, h: 220 },
   { kind: 'wall',     name: 'Wall or hedge',  w: 160, h: 10 },
 ];
 // Warhammer 40,000 11th edition area terrain footprints, from gamemat.eu. Sizes are the
@@ -1399,15 +1401,39 @@ function drawTerrain(b, isSel) {
       }
       ctx.stroke();
     }
-  } else if (b.terrain === 'road') {
-    ctx.fillStyle = '#4d4433cc';
-    ctx.fillRect(-hw, -hh, b.w, b.h);
-    ctx.strokeStyle = '#665a44';
-    ctx.beginPath(); ctx.moveTo(-hw, -hh); ctx.lineTo(hw, -hh);
-    ctx.moveTo(-hw, hh); ctx.lineTo(hw, hh); ctx.stroke();
-    ctx.setLineDash([b.w / 22, b.w / 22]);
-    ctx.strokeStyle = '#8a7c5f88';
-    ctx.beginPath(); ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); ctx.stroke();
+  } else if (b.terrain === 'road' || b.terrain === 'crossroad' || b.terrain === 'road-corner') {
+    const asphalt = '#4a5058dd', edge = '#737b84', line = '#b9c0c688';
+    const width = Math.min(b.w, b.h) * 0.3;
+    ctx.fillStyle = asphalt;
+    ctx.strokeStyle = edge;
+    if (b.terrain === 'road') {
+      ctx.fillRect(-hw, -hh, b.w, b.h);
+      ctx.beginPath(); ctx.moveTo(-hw, -hh); ctx.lineTo(hw, -hh);
+      ctx.moveTo(-hw, hh); ctx.lineTo(hw, hh); ctx.stroke();
+      ctx.setLineDash([b.w / 22, b.w / 22]);
+      ctx.strokeStyle = line;
+      ctx.beginPath(); ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); ctx.stroke();
+    } else if (b.terrain === 'crossroad') {
+      ctx.fillRect(-hw, -width / 2, b.w, width);
+      ctx.fillRect(-width / 2, -hh, width, b.h);
+      ctx.strokeRect(-hw, -width / 2, b.w, width);
+      ctx.strokeRect(-width / 2, -hh, width, b.h);
+      ctx.setLineDash([Math.max(8, b.w / 22), Math.max(8, b.w / 22)]);
+      ctx.strokeStyle = line;
+      ctx.beginPath(); ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0);
+      ctx.moveTo(0, -hh); ctx.lineTo(0, hh); ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-hw, hh); ctx.lineTo(-hw, hh - width);
+      ctx.lineTo(hw - width, hh - width); ctx.lineTo(hw - width, -hh);
+      ctx.lineTo(hw, -hh); ctx.lineTo(hw, hh); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([Math.max(8, b.w / 22), Math.max(8, b.w / 22)]);
+      ctx.strokeStyle = line;
+      ctx.beginPath();
+      ctx.moveTo(-hw, hh - width / 2); ctx.lineTo(hw - width / 2, hh - width / 2);
+      ctx.lineTo(hw - width / 2, -hh); ctx.stroke();
+    }
     ctx.setLineDash([]);
   } else if (b.terrain === 'wall') {
     ctx.fillStyle = '#54504aee';
