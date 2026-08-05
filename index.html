@@ -167,6 +167,13 @@
     <div class="row" style="margin-top:6px"><button id="tssave">Save setup</button></div>
     <div class="muted" id="tsinfo"></div>
 
+    <div id="official-layouts" hidden>
+      <hr>
+      <div class="head">Official layouts</div>
+      <select id="official-layout"></select>
+      <div class="row" style="margin-top:6px"><button class="primary" id="official-load">Load layout</button></div>
+    </div>
+
     <hr>
     <div class="head" id="add-head">Add one base</div>
     <select id="preset"></select>
@@ -460,6 +467,36 @@ const TERRAIN_SETS = {
     { kind: 'zone',       name: 'Short line 6 x 2 in (x4)',          w: IN(6),  h: IN(2) },
   ],
 };
+
+// The 11th-edition Event Companion's Take and Hold mirror, Layout A. Coordinates are in
+// inches from the top-left of a 60 x 44 inch board, converted to Wartabler's centred mm
+// table space. The source terrain is represented here as native footprint shapes, not as
+// copied reference artwork. Source: https://rapidingress.com/layout-reference/ththa
+const w40LayoutPiece = (kind, x, y, w, h, rot = 0) =>
+  ({ kind, x: IN(x - 30), y: IN(y - 22), w: IN(w), h: IN(h), rot });
+const W40K_LAYOUTS = [{
+  id: 'th-th-a',
+  name: 'Take and Hold vs Take and Hold (Layout A)',
+  board: { w: IN(60), h: IN(44) },
+  pieces: [
+    w40LayoutPiece('zone',       18.85, 36.21, 11.5,  7),
+    w40LayoutPiece('zone',       15.36,  7.06,  2.5, 10),
+    w40LayoutPiece('zone-tri',   29.05, 21.80,    8, 11.5),
+    w40LayoutPiece('zone-tri-m', 31.04, 22.20,    8, 11.5),
+    w40LayoutPiece('zone',       18.68, 24.06,    2,  6),
+    w40LayoutPiece('zone',       48.26, 26.23, 11.5,  7),
+    w40LayoutPiece('zone',       41.23,  7.79, 11.5,  7),
+    w40LayoutPiece('zone',       30.87, 36.94,    2,  6),
+    w40LayoutPiece('zone',       35.30, 33.69,    6,  4),
+    w40LayoutPiece('zone',       44.77, 36.90,  2.5, 10),
+    w40LayoutPiece('zone',       49.20, 14.30,    4,  6),
+    w40LayoutPiece('zone',       41.36, 19.99,    2,  6),
+    w40LayoutPiece('zone',       11.79, 17.80, 11.5,  7),
+    w40LayoutPiece('zone',       29.16,  7.07,    2,  6),
+    w40LayoutPiece('zone',       24.73, 10.34,    6,  4),
+    w40LayoutPiece('zone',       10.77, 29.63,    4,  6),
+  ],
+}];
 
 let TERRAIN = TERRAIN_SHARED;
 
@@ -2187,6 +2224,7 @@ function applyGameToPanel() {
     $('action').appendChild(o);
   });
   fillTerrainLists();
+  syncOfficialLayouts();
   $('isize').value = String(Math.min(1, SIZES.length - 1));
   $('preset').value = String(Math.min(1, SIZES.length - 1));
 }
@@ -2325,6 +2363,22 @@ function syncSetups(keepName) {
   $('tsinfo').textContent = n ? `Current table: ${n} terrain piece(s).` : 'No terrain on the table yet.';
 }
 
+function syncOfficialLayouts() {
+  const available = GAME.id === 'w40k' ? W40K_LAYOUTS : [];
+  $('official-layouts').hidden = !available.length;
+  if (!available.length) return;
+  const pick = $('official-layout');
+  const selected = pick.value;
+  pick.innerHTML = '';
+  for (const layout of available) {
+    const o = document.createElement('option');
+    o.value = layout.id;
+    o.textContent = layout.name;
+    pick.appendChild(o);
+  }
+  if (available.some(layout => layout.id === selected)) pick.value = selected;
+}
+
 $('tssave').addEventListener('click', () => {
   if (!bases.some(isTerrain)) { alert('Place some terrain first.'); return; }
   const name = ($('tsname').value || 'Table').trim();
@@ -2346,6 +2400,18 @@ $('tsload').addEventListener('click', () => {
     alert(`Loaded "${p.name}": ${n} terrain pieces. Both armies stayed put.`);
   } catch (err) {
     alert('Could not load that setup: ' + err.message);
+  }
+});
+
+$('official-load').addEventListener('click', () => {
+  const layout = W40K_LAYOUTS.find(x => x.id === $('official-layout').value);
+  if (!layout) return;
+  try {
+    const n = applyTerrainSetup(layout);
+    syncSetups();
+    alert(`Loaded ${layout.name}: ${n} terrain pieces. Both armies stayed put.`);
+  } catch (err) {
+    alert('Could not load this layout: ' + err.message);
   }
 });
 
