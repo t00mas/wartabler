@@ -1,0 +1,3247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabletop Sandbox</title>
+<!-- Inline icon: keeps the page a single file with no favicon request to 404 on. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%234e4534'/%3E%3Crect x='3' y='6' width='10' height='4' rx='1' fill='%23c0392b'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; background: #14161a; color: #e6e8eb; }
+  /* A canvas is a replaced element: inset alone leaves it at its intrinsic 300x150. */
+  #c { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; cursor: default; }
+
+  #panel { position: absolute; top: 12px; left: 12px; width: 252px; z-index: 3;
+    max-height: calc(100vh - 24px); overflow-y: auto;
+    background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
+    backdrop-filter: blur(4px); }
+  #panel h1 { font-size: 13px; margin: -4px -4px 8px; padding: 4px; cursor: grab;
+    letter-spacing: .04em; text-transform: uppercase; color: #9aa3ad;
+    user-select: none; border-radius: 4px; position: sticky; top: -4px;
+    background: #1e2126; z-index: 1; }
+  #panel h1:hover { background: #262a30; }
+  #panel.dragging h1 { cursor: grabbing; }
+
+  #inspector { position: absolute; top: 12px; right: 12px; width: 244px; z-index: 3;
+    max-height: calc(100vh - 24px); overflow-y: auto;
+    background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
+    backdrop-filter: blur(4px); }
+  #inspector h1 { font-size: 13px; margin: -4px -4px 8px; padding: 4px; cursor: grab;
+    letter-spacing: .04em; text-transform: uppercase; color: #9aa3ad; user-select: none;
+    border-radius: 4px; position: sticky; top: -4px; background: #1e2126; z-index: 1;
+    display: flex; align-items: center; gap: 6px; }
+  #inspector h1 span { flex: 1; }
+  #inspector h1:hover { background: #262a30; }
+  #inspector.dragging h1 { cursor: grabbing; }
+  #insp-close { width: 22px; flex: none; padding: 0 4px; background: #2f353d; line-height: 1.1; }
+
+  #tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  #tabs button { padding: 5px 4px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .03em; background: #23272d; border-color: #33383f; color: #7d8792; }
+  #tabs button.on { background: #3b6ea5; border-color: #4b82bd; color: #fff; }
+  section[data-panel] { display: none; }
+  section[data-panel].on { display: block; }
+
+  label { display: block; margin: 8px 0 3px; color: #9aa3ad; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .04em; }
+  select, input, textarea, button { width: 100%; font: inherit; color: #e6e8eb;
+    background: #262a30; border: 1px solid #3a4048; border-radius: 5px; padding: 5px 6px; }
+  textarea { resize: vertical; min-height: 46px; }
+  button { cursor: pointer; background: #2f353d; }
+  button:hover { background: #3b424b; }
+  button.primary { background: #3b6ea5; border-color: #4b82bd; }
+  button.primary:hover { background: #4880bc; }
+  button.danger:hover { background: #7a3030; }
+  .row { display: flex; gap: 6px; }
+  .row > * { flex: 1; min-width: 0; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #9aa3ad; font-size: 12px; }
+  .check input { width: auto; }
+  input[type=color] { padding: 2px; height: 28px; }
+  .muted { color: #6f7883; font-size: 11px; margin-top: 4px; }
+  .head { color: #9aa3ad; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .04em; margin: 10px 0 2px; }
+  .strong { color: #cdd3da; font-size: 12px; margin: 3px 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .warn { color: #e08a7a; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { width: 30px; flex: none; }
+  .stepper span { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+  hr { border: 0; border-top: 1px solid #33383f; margin: 10px 0; }
+  details summary { cursor: pointer; color: #9aa3ad; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .04em; }
+
+  #move-bar { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%);
+    z-index: 4; display: none; align-items: center; gap: 10px;
+    background: #1e2126f2; border: 1px solid #4b82bd; border-radius: 8px; padding: 8px 10px; }
+  #move-bar.on { display: flex; }
+  #move-bar b { color: #e6e8eb; font-variant-numeric: tabular-nums; }
+  #move-bar button { width: auto; padding: 4px 10px; }
+  #move-bar .over { color: #e08a7a; }
+
+  #chat-log { max-height: 190px; overflow-y: auto; background: #171a1e; border: 1px solid #2b3037;
+    border-radius: 5px; padding: 6px; font-size: 12px; }
+  #chat-log div { margin-bottom: 3px; word-wrap: break-word; }
+  #chat-log .me b { color: #8ab4e8; }
+  #chat-log .them b { color: #e0b07a; }
+  #chat-log .sys { color: #6f7883; font-style: italic; }
+
+  #dice-log { max-height: 150px; overflow-y: auto; background: #171a1e; border: 1px solid #2b3037;
+    border-radius: 5px; padding: 6px; font: 12px ui-monospace, monospace; }
+  #dice-log div { margin-bottom: 3px; }
+  #dice-log .me b { color: #8ab4e8; }
+  #dice-log .them b { color: #e0b07a; }
+  #dice-log .hit { color: #7fc98a; font-weight: 600; }
+  #dice-log .miss { color: #6f7883; }
+  #dice-log .sum { color: #e6e8eb; }
+  #tabs button.quick, .row button.quick { flex: 1; }
+
+  #help { position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 1; color: #6f7883;
+    font-size: 11px; background: #1e2126cc; border: 1px solid #2b3037; border-radius: 6px; padding: 8px 10px; }
+  #help b { color: #9aa3ad; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1 id="grip"><span id="app-title">Tabletop Sandbox</span> &#8942;&#8942;</h1>
+  <nav id="tabs">
+    <button data-tab="table" class="on">1 Table</button>
+    <button data-tab="link">2 Link</button>
+    <button data-tab="army">3 Army</button>
+    <button data-tab="play">4 Play</button>
+  </nav>
+
+
+
+
+  <!-- 1. The table: which game, how big, what is on it -->
+  <section data-panel="table" class="on">
+    <div class="head">Game</div>
+    <select id="game-pick"></select>
+    <p class="muted" id="game-note"></p>
+    <label for="unit-pick">Measurements</label>
+    <select id="unit-pick"></select>
+    <p class="muted">Only how lengths are shown. Datasheet numbers stay in the game's own
+      unit, and nothing on the table moves.</p>
+    <div class="row"><button class="danger" id="newgame">New game</button></div>
+    <p class="muted">Clears every stand. Your terrain, board size and saved profiles stay.</p>
+    <hr>
+    <div class="head">Table size</div>
+    <select id="board"></select>
+    <div class="row" style="margin-top:6px">
+      <div><label for="bw">W (mm)</label><input type="number" id="bw" min="100" max="4000" step="10"></div>
+      <div><label for="bh">H (mm)</label><input type="number" id="bh" min="100" max="4000" step="10"></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="fit">Fit board to window</button></div>
+
+    <hr>
+    <div class="head">Table surface</div>
+    <select id="texture">
+      <option value="dust">Dusty battlefield</option>
+      <option value="ash">Ash waste</option>
+      <option value="plain">Plain dark</option>
+    </select>
+    <div class="row" style="margin-top:6px"><button id="reseed">New surface</button></div>
+    <label class="check"><input type="checkbox" id="showgrid" checked> Show the measuring grid</label>
+
+    <hr>
+    <div class="head">Terrain and scenery</div>
+    <select id="tkind"></select>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="tadd">Add terrain</button>
+      <button class="danger" id="tclear">Clear all</button>
+    </div>
+    <label class="check"><input type="checkbox" id="tlock"> Lock terrain against dragging</label>
+    <p class="muted">Terrain sits under the stands. Drag, rotate and resize it exactly like a
+      base, then lock it before you play. Select a piece and use the knob or Q and E to turn it.</p>
+
+    <hr>
+    <div class="head">Terrain setups</div>
+    <p class="muted">A setup holds every piece with its place, size and facing, plus the board
+      size and surface. Armies are not part of it.</p>
+    <select id="tslist"></select>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="tsload">Load</button>
+      <button id="tsexport">Export</button>
+      <button class="danger" id="tsdel">Delete</button>
+    </div>
+    <label for="tsname">Save current terrain as</label>
+    <input id="tsname" placeholder="Ash waste with ruins">
+    <div class="row" style="margin-top:6px"><button id="tssave">Save setup</button></div>
+    <div class="muted" id="tsinfo"></div>
+
+    <hr>
+    <div class="head" id="add-head">Add one base</div>
+    <select id="preset"></select>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="add">Add</button>
+      <button id="dup">Clone</button>
+    </div>
+  </section>
+  <!-- 2. Play with a friend: peer to peer, no server -->
+  <section data-panel="link">
+    <div class="strong" id="net-status">Not connected</div>
+    <label for="myname">Your name</label>
+    <input id="myname" maxlength="18" placeholder="Player">
+
+    <div id="net-start">
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="net-host">Create session</button>
+        <button id="net-join">Join session</button>
+      </div>
+      <p class="muted">No server and no link. One of you creates a session, the other joins.
+        You swap two codes by any chat you already use. On connect you take the terrain and
+        the board of the player who created the session, and both armies stay. Each of you
+        then moves your own army only. Terrain stays shared, and blast markers and damage
+        on the other army are sent to its owner to apply.</p>
+    </div>
+
+    <div id="net-host-box" hidden>
+      <label for="net-offer">Step 1. Send this invite code to your opponent</label>
+      <textarea id="net-offer" readonly style="min-height:70px"></textarea>
+      <div class="row" style="margin-top:6px"><button id="net-copy-offer">Copy invite code</button></div>
+      <label for="net-answer-in">Step 2. Paste the reply code they send back</label>
+      <textarea id="net-answer-in" style="min-height:70px"></textarea>
+      <div class="row" style="margin-top:6px"><button class="primary" id="net-accept">Connect</button></div>
+    </div>
+
+    <div id="net-join-box" hidden>
+      <label for="net-offer-in">Step 1. Paste the invite code you were sent</label>
+      <textarea id="net-offer-in" style="min-height:70px"></textarea>
+      <div class="row" style="margin-top:6px"><button class="primary" id="net-make-answer">Make reply code</button></div>
+      <label for="net-answer">Step 2. Send this reply code back</label>
+      <textarea id="net-answer" readonly style="min-height:70px"></textarea>
+      <div class="row" style="margin-top:6px"><button id="net-copy-answer">Copy reply code</button></div>
+    </div>
+
+    <div id="net-live" hidden>
+      <div class="row" style="margin-top:8px">
+        <button id="net-push">Push my table</button>
+        <button class="danger" id="net-drop">Disconnect</button>
+      </div>
+    </div>
+
+    <hr>
+    <div class="head">Chat</div>
+    <div id="chat-log"></div>
+    <div class="row" style="margin-top:6px">
+      <input id="chat-in" placeholder="Say something" maxlength="240">
+      <button id="chat-send" style="flex:0 0 58px">Send</button>
+    </div>
+
+    <hr>
+    <div class="head">Dice</div>
+    <div id="dice-log"></div>
+    <div class="row" style="margin-top:6px">
+      <div><label for="dice-n">Dice</label><input type="number" id="dice-n" min="1" max="30" value="1"></div>
+      <div><label for="dice-t">Hits on</label>
+        <select id="dice-t">
+          <option value="0">total only</option>
+          <option value="2">2+</option><option value="3">3+</option>
+          <option value="4" selected>4+</option><option value="5">5+</option>
+          <option value="6">6+</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="dice-roll" style="flex:2">Roll D6</button>
+      <button class="quick" data-n="1">1</button>
+      <button class="quick" data-n="2">2</button>
+      <button class="quick" data-n="3">3</button>
+      <button class="quick" data-n="6">6</button>
+    </div>
+    <p class="muted">Both players see the same roll. Each player rolls their own dice, so this
+      records the result, it does not police it.</p>
+
+    <hr>
+    <label class="check"><input type="checkbox" id="net-stun" checked>
+      Use public STUN servers</label>
+    <p class="muted">STUN is only needed to find your public address when you are not on the
+      same network. It carries no game data. Turn it off to stay strictly on your LAN.</p>
+  </section>
+  <!-- 3. Getting an army onto the table -->
+  <section data-panel="army">
+    <div class="head">Import army list</div>
+    <p class="muted" id="import-hint"></p>
+    <textarea id="army" style="min-height:80px"></textarea>
+    <div class="muted" id="deploy-hint">You created the session, so your army deploys in the
+      top left corner.</div>
+    <label for="isize" id="isize-label">Default base size</label>
+    <select id="isize"></select>
+    <label class="check"><input type="checkbox" id="ireplace" checked> Replace the current table</label>
+    <div class="row" style="margin-top:6px"><button class="primary" id="doimport">Import list</button></div>
+
+    <hr>
+    <div class="head">Load profile</div>
+    <p class="muted">A profile holds the list plus the base size, speed and damage capacity
+      you set for each model type. No positions.</p>
+    <select id="plist"></select>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="pload">Load</button>
+      <button id="pexport">Export</button>
+      <button class="danger" id="pdel">Delete</button>
+    </div>
+    <label for="pname">Save current as profile</label>
+    <input id="pname" placeholder="Ghazgkhull 3000">
+    <div class="row" style="margin-top:6px"><button id="psave">Save profile</button></div>
+    <div class="muted" id="pinfo"></div>
+
+    <hr>
+    <div class="head">Load table</div>
+    <p class="muted">A table holds every stand exactly where it stands, with actions and
+      blast markers. Use it to resume a game.</p>
+    <div class="row">
+      <button id="save">Save table file</button>
+      <button id="load">Load file</button>
+    </div>
+    <input type="file" id="file" accept=".json" hidden>
+  </section>
+  <!-- 4. Playing: templates, the selected group, its models -->
+  <section data-panel="play">
+    <div class="head">Measure and line of sight</div>
+    <div class="row">
+      <button id="measure-tool">Measure: off</button>
+      <button class="danger" id="measure-clear">Clear my lines</button>
+    </div>
+    <label for="unit-pick2">Show lengths in</label>
+    <select id="unit-pick2"></select>
+    <p class="muted">Drag on the table to shoot a laser. It keeps the line, names the terrain it
+      crosses, and turns green when the way is clear. Tap a line to remove it. Your opponent
+      sees your lines.</p>
+
+    <hr>
+    <div class="head" id="tmpl-head">Area templates</div>
+    <div id="tmpl-body">
+      <select id="tmpl-kind"></select>
+      <div class="row" style="margin-top:6px">
+        <div id="tmpl-bp-wrap"><label for="tmpl-bp">Barrage points</label>
+          <input type="number" id="tmpl-bp" min="1" max="18" value="1"></div>
+        <div><label for="tmpl-place">&nbsp;</label>
+          <button class="primary" id="tmpl-place">Place</button></div>
+      </div>
+      <div class="muted" id="tmpl-note"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="danger" id="tmpl-clear">Clear my templates</button>
+      </div>
+    </div>
+
+    <p class="muted">Select anything on the table and its own panel appears on the right.</p>
+    <div id="sel-empty" class="muted">Nothing selected. Click a stand, or double click for its
+      whole formation.</div>
+
+  </section>
+</div>
+
+
+<!-- The selection lives in its own panel, so you can edit a piece from any tab. -->
+<div id="inspector" hidden>
+  <h1 id="grip2"><span id="insp-title">Selection</span>
+    <button id="insp-close" title="Clear the selection">&times;</button></h1>
+    <div class="muted warn" id="own-note" hidden></div>
+
+    <div id="noform-box" hidden>
+      <div class="head" id="noform-head">Formation</div>
+      <div class="muted" id="noform-note"></div>
+      <div class="muted" id="noform-hint"></div>
+      <div class="row" style="margin-top:6px">
+        <input id="fname" placeholder="Formation name">
+        <button class="primary" id="fmake" style="flex:0 0 84px">Group</button>
+      </div>
+    </div>
+
+    <div id="form-box" hidden>
+      <div class="head" id="form-head">Formation</div>
+      <div class="strong" id="form-name"></div>
+      <div id="action-wrap">
+        <label for="action">Action this turn</label>
+        <select id="action"></select>
+        <div class="muted" id="action-note"></div>
+      </div>
+      <label id="counter-label">Blast markers</label>
+      <div class="stepper" id="counter-wrap">
+        <button id="bm-down">&minus;</button>
+        <span id="bm-count">0</span>
+        <button id="bm-up">+</button>
+        <button id="bm-clear" style="width:auto;flex:none">Clear</button>
+      </div>
+      <div class="muted" id="bm-state"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="fbreak">Ungroup these stands</button>
+      </div>
+    </div>
+
+    <div id="terrain-box" hidden>
+      <div class="head">Terrain</div>
+      <label for="tkind2">Kind</label>
+      <select id="tkind2"></select>
+    </div>
+
+    <div id="sel-form" hidden>
+      <hr>
+      <div class="head" id="sel-head">Stands</div>
+      <label for="size">Base size</label>
+      <select id="size"></select>
+      <div class="row">
+        <div><label for="w">W (mm)</label><input type="number" id="w" min="1" max="300" step="1"></div>
+        <div><label for="h">H (mm)</label><input type="number" id="h" min="1" max="300" step="1"></div>
+      </div>
+      <div class="row">
+        <div><label for="rot">Facing</label><input type="number" id="rot" step="15"></div>
+        <div><label for="shape">Shape</label>
+          <select id="shape"><option value="rect">Rect</option><option value="round">Round</option></select></div>
+      </div>
+      <div id="unit-only">
+        <div class="row">
+          <div id="speed-wrap"><label for="speed" id="speed-label">Speed</label>
+            <input type="number" id="speed" min="0" max="200" step="5"></div>
+          <div id="dc-wrap"><label for="dc" id="dc-label">Damage cap.</label>
+            <input type="number" id="dc" min="0" max="30" step="1"></div>
+        </div>
+        <div id="dmg-wrap">
+          <label id="dmg-label">Damage taken</label>
+          <div class="stepper">
+            <button id="dmg-down">&minus;</button>
+            <span id="dmg-count">0</span>
+            <button id="dmg-up">+</button>
+          </div>
+        </div>
+      </div>
+      <label for="color">Colour</label>
+      <input type="color" id="color">
+      <div id="single-only">
+        <label for="label">Label</label>
+        <input id="label" maxlength="24">
+        <label for="desc">Description</label>
+        <textarea id="desc"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="danger" id="del">Delete stands</button>
+      </div>
+    </div>
+</div>
+
+<div id="move-bar">
+  <b id="move-dist">0 cm</b>
+  <span class="muted" id="move-limit"></span>
+  <button class="primary" id="move-ok">Confirm</button>
+  <button id="move-undo">Undo</button>
+</div>
+
+<div id="help">
+  <b>Drag</b> move &middot; <b>Shift-click</b> add &middot; <b>drag empty space</b> box select &middot;
+  <b>Double-click</b> <span id="help-group">formation</span> &middot; <b>Cmd/Ctrl-A</b> all &middot;
+  <b>knob</b> or <b>Q/E</b> rotate &middot; <b>Arrows</b> nudge 1mm, <b>Shift</b> 10mm &middot;
+  <b>Del</b> remove &middot; <b>Enter/Esc</b> confirm or undo a move &middot;
+  <b>Wheel</b> zoom &middot; <b>Space-drag</b> or <b>middle-drag</b> pan
+</div>
+
+<script>
+'use strict';
+
+// Positions are always stored in millimetres. zoom = pixels per millimetre.
+//
+// ---------------------------------------------------------------------------------------
+// Rulesets. Everything below is data, not logic: the table, the selection, the movement,
+// the terrain, the network, the chat and the dice know nothing about any single game.
+// Adding a game means adding an entry here, not touching the engine.
+//
+//   unit        how distances are shown. Storage stays millimetres.
+//   boards      table sizes in millimetres, whatever the game quotes them in.
+//   baseSizes   base footprints. 'round' draws an ellipse, so ovals work.
+//   vocab       what this game calls a group of models, and one model.
+//   actions      the action a group declares for the turn. Empty hides the control.
+//   counters    one per group counter, such as Epic blast markers. null hides it.
+//   stats       per model numbers worth tracking. Empty hides the block.
+//   templates   area templates, diameter in millimetres.
+//   barrage     a barrage table, when the game has one. null hides the control.
+// ---------------------------------------------------------------------------------------
+
+// Scenery. A piece has a drawing style (kind) and a footprint. Styles are shared by every
+// ruleset; footprint sets can be ruleset specific, such as the 40k area terrain shapes.
+const TERRAIN_KINDS = ['woods', 'ruins', 'building', 'hill', 'crater', 'water', 'road', 'wall',
+                       'zone', 'zone-tri', 'zone-tri-m'];
+const TERRAIN_LABEL = {
+  woods: 'Woods', ruins: 'Ruins', building: 'Building', hill: 'Hill', crater: 'Crater field',
+  water: 'River or marsh', road: 'Road', wall: 'Wall or hedge',
+  zone: 'Area zone', 'zone-tri': 'Area triangle', 'zone-tri-m': 'Area triangle, mirrored',
+};
+const TERRAIN_SHARED = [
+  { kind: 'woods',    name: 'Woods',          w: 150, h: 110 },
+  { kind: 'ruins',    name: 'Ruins',          w: 120, h: 90 },
+  { kind: 'building', name: 'Building',       w: 80,  h: 60 },
+  { kind: 'hill',     name: 'Hill',           w: 220, h: 150 },
+  { kind: 'crater',   name: 'Crater field',   w: 110, h: 90 },
+  { kind: 'water',    name: 'River or marsh', w: 400, h: 70 },
+  { kind: 'road',     name: 'Road',           w: 500, h: 35 },
+  { kind: 'wall',     name: 'Wall or hedge',  w: 160, h: 10 },
+];
+// Warhammer 40,000 11th edition area terrain footprints, from gamemat.eu. Sizes are the
+// quoted inches converted at 25.4 mm; the count is how many a table uses.
+const IN = n => Math.round(n * 25.4 * 10) / 10;
+const TERRAIN_SETS = {
+  w40k11: [
+    { kind: 'zone',       name: 'Large rectangle 7 x 11.5 in (x4)',  w: IN(7),  h: IN(11.5) },
+    { kind: 'zone',       name: 'Medium rectangle 6 x 4 in (x4)',    w: IN(6),  h: IN(4) },
+    { kind: 'zone-tri',   name: 'Large triangle 8 x 11.5 in (x2)',   w: IN(8),  h: IN(11.5) },
+    { kind: 'zone-tri-m', name: 'Mirrored triangle 8 x 11.5 in (x2)', w: IN(8), h: IN(11.5) },
+    { kind: 'zone',       name: 'Long line 10 x 2.5 in (x2)',        w: IN(10), h: IN(2.5) },
+    { kind: 'zone',       name: 'Short line 6 x 2 in (x4)',          w: IN(6),  h: IN(2) },
+  ],
+};
+
+let TERRAIN = TERRAIN_SHARED;
+
+const CM = { name: 'cm', long: 'centimetres', mm: 10 };
+const INCH = { name: 'in', long: 'inches', mm: 25.4 };
+const NO_ACTION = { key: '', name: 'No action yet', mult: null, note: '' };
+
+const GAMES = {
+  netea: {
+    id: 'netea', name: 'Epic — NetEA',
+    unit: CM,
+    vocab: { group: 'Formation', model: 'Stand', groups: 'formations', models: 'stands' },
+    boards: [                                   // 1 foot = 304.8 mm
+      { name: "6' x 4' — standard game", w: 1829, h: 1219 },
+      { name: "4' x 4' — small game",    w: 1219, h: 1219 },
+      { name: "8' x 4' — large game",    w: 2438, h: 1219 },
+      { name: "3' x 4' — half table",    w: 914,  h: 1219 },
+    ],
+    baseSizes: [
+      { name: 'Infantry 20 x 5',  w: 20, h: 5 },
+      { name: 'Vehicle 20 x 20',  w: 20, h: 20 },
+      { name: 'Large 30 x 30',    w: 30, h: 30 },
+      { name: 'Max 40 x 40',      w: 40, h: 40 },
+    ],
+    // From the NetEA tournament pack. mult = move allowance as a multiple of speed.
+    actions: [
+      { key: 'advance',   name: 'Advance',        mult: 1, note: 'Move 1x speed, then shoot.' },
+      { key: 'double',    name: 'Double',         mult: 2, note: 'Move 2x speed, shoot at -1 to hit.' },
+      { key: 'march',     name: 'March',          mult: 3, note: 'Move 3x speed. No shooting.' },
+      { key: 'engage',    name: 'Engage',         mult: 1, note: 'Charge move, then assault.' },
+      { key: 'marshal',   name: 'Marshal',        mult: 1, note: 'Move 1x speed or regroup.' },
+      { key: 'hold',      name: 'Hold',           mult: 1, note: 'Shoot, regroup, or move 1x speed.' },
+      { key: 'sustained', name: 'Sustained Fire', mult: 0, note: 'No move. Shoot at +1 to hit.' },
+      { key: 'overwatch', name: 'Overwatch',      mult: 0, note: 'No move. Reactive fire.' },
+    ],
+    // A formation breaks once its blast markers reach its stand count.
+    counters: { key: 'bm', name: 'Blast markers', breaksAtModelCount: true },
+    stats: [
+      { key: 'speed', label: 'Speed', unit: true, max: 200, step: 5 },
+      { key: 'dc',    label: 'Damage cap.', max: 30, step: 1 },
+    ],
+    templates: [
+      { kind: 'barrage', name: 'Barrage — 7.4 cm', d: 74 },
+      { kind: 'orbital', name: 'Orbital bombardment — 12 cm', d: 120 },
+    ],
+    // The tournament pack barrage table. The column counts EXTRA templates, so "One" at
+    // 4-5 barrage points puts two on the table. Hit rolls are AP against infantry and AT
+    // against armour, and macro weapons always use AP. At 3 barrage points the pack says
+    // AT 5+ while an older rulebook transcription says AT 6+; the pack wins here.
+    barrage: [
+      { max: 1,  extra: 0, bm: 0, ap: '6+', at: '6+' },
+      { max: 2,  extra: 0, bm: 0, ap: '5+', at: '6+' },
+      { max: 3,  extra: 0, bm: 0, ap: '4+', at: '5+' },
+      { max: 5,  extra: 1, bm: 0, ap: '4+', at: '5+' },
+      { max: 7,  extra: 1, bm: 1, ap: '4+', at: '5+' },
+      { max: 9,  extra: 2, bm: 1, ap: '4+', at: '5+' },
+      { max: 12, extra: 2, bm: 2, ap: '4+', at: '5+' },
+      { max: 15, extra: 2, bm: 3, ap: '4+', at: '5+' },
+      { max: 18, extra: 2, bm: 4, ap: '4+', at: '5+' },
+    ],
+    listFormat: 'netea',
+  },
+
+  // Base sizes are the standard Citadel footprints. Confirm the table sizes against your
+  // current edition before you trust them at an event.
+  w40k: {
+    id: 'w40k', name: 'Warhammer 40,000',
+    unit: INCH,
+    vocab: { group: 'Unit', model: 'Model', groups: 'units', models: 'models' },
+    boards: [
+      { name: 'Strike Force 60 x 44 in',  w: 1524, h: 1118 },
+      { name: 'Incursion 44 x 30 in',     w: 1118, h: 762 },
+      { name: 'Combat Patrol 30 x 22 in', w: 762,  h: 559 },
+    ],
+    baseSizes: [
+      { name: 'Round 25 mm', w: 25, h: 25, shape: 'round' },
+      { name: 'Round 28 mm', w: 28, h: 28, shape: 'round' },
+      { name: 'Round 32 mm', w: 32, h: 32, shape: 'round' },
+      { name: 'Round 40 mm', w: 40, h: 40, shape: 'round' },
+      { name: 'Round 50 mm', w: 50, h: 50, shape: 'round' },
+      { name: 'Round 60 mm', w: 60, h: 60, shape: 'round' },
+      { name: 'Oval 75 x 42 mm',   w: 75,  h: 42,  shape: 'round' },
+      { name: 'Oval 90 x 52 mm',   w: 90,  h: 52,  shape: 'round' },
+      { name: 'Oval 105 x 70 mm',  w: 105, h: 70,  shape: 'round' },
+      { name: 'Oval 170 x 109 mm', w: 170, h: 109, shape: 'round' },
+    ],
+    actions: [],
+    counters: null,
+    stats: [
+      { key: 'speed', label: 'Move', unit: true, max: 60, step: 1 },
+      { key: 'dc',    label: 'Wounds', max: 40, step: 1, mode: 'remaining', lost: 'Wounds lost' },
+    ],
+    templates: [],
+    barrage: null,
+    terrain: 'w40k11',
+    listFormat: 'w40k',
+  },
+
+  // Two neutral profiles for anything not described yet. They claim no rules, so nothing
+  // in them can be wrong: a table, some base sizes, and all the shared tools.
+  'sandbox-mm': {
+    id: 'sandbox-mm', name: 'Sandbox — centimetres',
+    unit: CM,
+    vocab: { group: 'Unit', model: 'Base', groups: 'units', models: 'bases' },
+    boards: [
+      { name: "6' x 4'", w: 1829, h: 1219 },
+      { name: "4' x 4'", w: 1219, h: 1219 },
+      { name: "8' x 4'", w: 2438, h: 1219 },
+    ],
+    baseSizes: [
+      { name: 'Strip 20 x 5', w: 20, h: 5 },
+      { name: 'Square 20 mm', w: 20, h: 20 },
+      { name: 'Square 25 mm', w: 25, h: 25 },
+      { name: 'Square 40 mm', w: 40, h: 40 },
+      { name: 'Round 25 mm', w: 25, h: 25, shape: 'round' },
+      { name: 'Round 40 mm', w: 40, h: 40, shape: 'round' },
+    ],
+    actions: [], counters: null,
+    stats: [{ key: 'speed', label: 'Move', unit: true, max: 200, step: 1 },
+            { key: 'dc', label: 'Wounds', max: 40, step: 1 }],
+    templates: [{ kind: 'barrage', name: 'Circle — 5 cm', d: 50 },
+                { kind: 'orbital', name: 'Circle — 10 cm', d: 100 }],
+    barrage: null, listFormat: 'none',
+  },
+  'sandbox-inch': {
+    id: 'sandbox-inch', name: 'Sandbox — inches',
+    unit: INCH,
+    vocab: { group: 'Unit', model: 'Model', groups: 'units', models: 'models' },
+    boards: [
+      { name: '72 x 48 in', w: 1829, h: 1219 },
+      { name: '60 x 44 in', w: 1524, h: 1118 },
+      { name: '44 x 30 in', w: 1118, h: 762 },
+      { name: '30 x 22 in', w: 762,  h: 559 },
+    ],
+    baseSizes: [
+      { name: 'Round 25 mm', w: 25, h: 25, shape: 'round' },
+      { name: 'Round 32 mm', w: 32, h: 32, shape: 'round' },
+      { name: 'Round 40 mm', w: 40, h: 40, shape: 'round' },
+      { name: 'Square 20 mm', w: 20, h: 20 },
+      { name: 'Square 25 mm', w: 25, h: 25 },
+      { name: 'Oval 90 x 52 mm', w: 90, h: 52, shape: 'round' },
+    ],
+    actions: [], counters: null,
+    stats: [{ key: 'speed', label: 'Move', unit: true, max: 60, step: 1 },
+            { key: 'dc', label: 'Wounds', max: 40, step: 1 }],
+    templates: [{ kind: 'barrage', name: 'Circle — 3 in', d: 76 },
+                { kind: 'orbital', name: 'Circle — 5 in', d: 127 }],
+    barrage: null, listFormat: 'none',
+  },
+};
+
+// The live ruleset, plus the aliases the rest of the file reads. useGame refreshes them, so
+// switching games never reaches into the drawing, the panel or the network code.
+let GAME = GAMES.netea;
+let SIZES = [], BOARDS = [], ACTIONS = [], TEMPLATES = [], BARRAGE = [];
+
+function useGame(id) {
+  GAME = GAMES[id] || GAMES.netea;
+  SIZES = GAME.baseSizes;
+  BOARDS = GAME.boards.concat([{ name: 'Custom', w: 0, h: 0 }]);
+  ACTIONS = [NO_ACTION].concat(GAME.actions);
+  TEMPLATES = GAME.templates;
+  BARRAGE = GAME.barrage || [];
+  TERRAIN = TERRAIN_SHARED.concat(TERRAIN_SETS[GAME.terrain] || []);
+}
+useGame('netea');
+
+const statOf = key => (GAME.stats || []).find(x => x.key === key) || null;
+// Damage is always stored as damage taken. A ruleset that counts wounds shows what is left.
+const showsRemaining = () => (statOf('dc') || {}).mode === 'remaining';
+const woundLabel = () => (statOf('dc') || {}).lost || 'Damage taken';
+const healthText = b => showsRemaining() ? `${Math.max(0, b.dc - b.dmg)}/${b.dc}` : `${b.dmg}/${b.dc}`;
+const statLabel = key => { const st = statOf(key); return st ? st.label : key; };
+const words = () => GAME.vocab;
+const hasActions = () => ACTIONS.length > 1;
+const hasCounter = () => !!GAME.counters;
+const hasTemplates = () => TEMPLATES.length > 0;
+const hasBarrage = () => BARRAGE.length > 0;
+
+const barrageRow = bp => BARRAGE.find(r => bp <= r.max) || BARRAGE[BARRAGE.length - 1];
+const templateOf = kind => TEMPLATES.find(t => t.kind === kind) || TEMPLATES[0];
+
+// Three layers, kept apart on purpose:
+//   geometry   always millimetres
+//   stats      in the ruleset's unit, because that is how a datasheet reads: Move 6 in
+//   display    whatever you picked, so you can read a 40k table in centimetres
+const UNITS = { cm: CM, in: INCH };
+const UNIT_KEY = 'netea-sandbox-unit';
+let unitPref = '';                        // '' follows the ruleset
+const unit = () => UNITS[unitPref] || GAME.unit;
+const toUnit = mm => mm / unit().mm;
+const showLen = mm => `${toUnit(mm).toFixed(1)} ${unit().name}`;
+const statToMm = v => v * GAME.unit.mm;   // a datasheet number into geometry
+
+const COLORS = ['#c0392b', '#2980b9', '#27ae60', '#d4ac0d', '#8e44ad', '#d35400',
+                '#16a085', '#c0567b', '#7f8c8d', '#2c7873', '#a15c2e', '#5b6ee1'];
+const STORE_KEY = 'netea-sandbox-v1';
+const CLIENT_KEY = 'netea-sandbox-client';
+const PANEL_KEY = 'netea-sandbox-panel';
+const INSPECT_KEY = 'netea-sandbox-inspector';
+const PROFILE_KEY = 'netea-sandbox-profiles';
+const TERRAIN_KEY = 'netea-sandbox-terrain';
+const TABLE_FORMAT = 'netea-sandbox/table';
+const PROFILE_FORMAT = 'netea-sandbox/army';
+const TERRAIN_FORMAT = 'netea-sandbox/terrain';
+const HANDLE_PX = 22;   // rotate knob distance from base edge, in screen pixels
+const GRAB_PX = 9;      // knob grab radius, in screen pixels
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+// One stable id per browser. Base ids and formation keys carry it, so two peers never
+// land on the same id and each side can tell its own army from the other's.
+const clientId = (() => {
+  let v = localStorage.getItem(CLIENT_KEY);
+  if (!v) { v = 'c' + Math.random().toString(36).slice(2, 7); localStorage.setItem(CLIENT_KEY, v); }
+  return v;
+})();
+
+let bases = [];
+let nextId = 1;
+let groups = {};         // formation tag -> { action, bm }
+// Board is centred on the world origin, so (0,0) is always the table centre.
+let board = { w: BOARDS[0].w, h: BOARDS[0].h, texture: 'dust', seed: 1337, grid: true };
+const cam = { x: 0, y: 0, zoom: 2 };
+const sel = new Set();
+let drag = null;         // { mode: 'move'|'rotate'|'pan'|'marquee', ... }
+let pending = null;      // an unconfirmed move: { from: [{id,x,y}], dx, dy }
+let spaceHeld = false;
+let hoverId = null;
+let cursor = { x: 0, y: 0 };
+let tool = 'select';     // 'select' or 'measure'
+let measures = [];       // lines you drew and kept: { id, owner, x1, y1, x2, y2 }
+let measuring = null;    // the line being dragged right now
+let listText = '';       // the army list text behind the current table
+let listTitle = '';
+
+const actionOf = key => ACTIONS.find(a => a.key === key) || ACTIONS[0];
+const groupState = key => (groups[key] = groups[key] || { action: '', bm: 0 });
+// The session creator holds the top left corner, the joiner the bottom right.
+const deployCorner = () => (netRole === 'guest' ? 'br' : 'tl');
+
+/* ---------- selection ---------- */
+
+const selBases = () => bases.filter(b => sel.has(b.id));
+// Panel fields need one base to read from; the last in draw order is the newest.
+const lead = () => { const a = selBases(); return a.length ? a[a.length - 1] : null; };
+// One formation key, or null when the selection spans several or none.
+function selGroup() {
+  const keys = new Set(selBases().map(b => b.gkey).filter(Boolean));
+  return keys.size === 1 ? [...keys][0] : null;
+}
+const groupLabel = key => (bases.find(b => b.gkey === key) || {}).group || key;
+const groupSize = key => bases.filter(b => b.gkey === key).length;
+function setSel(ids) {
+  sel.clear();
+  for (const id of ids) sel.add(id);
+  syncForm();
+}
+
+/* ---------- coordinate helpers ---------- */
+
+function toWorld(px, py) {
+  return { x: (px - canvas.clientWidth / 2) / cam.zoom + cam.x,
+           y: (py - canvas.clientHeight / 2) / cam.zoom + cam.y };
+}
+function toScreen(wx, wy) {
+  return { x: (wx - cam.x) * cam.zoom + canvas.clientWidth / 2,
+           y: (wy - cam.y) * cam.zoom + canvas.clientHeight / 2 };
+}
+// Point in the base's own frame, so hit tests ignore rotation.
+function toLocal(b, wx, wy) {
+  const a = -b.rot * Math.PI / 180, dx = wx - b.x, dy = wy - b.y;
+  return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) };
+}
+function hits(b, wx, wy) {
+  const p = toLocal(b, wx, wy);
+  // Thin infantry strips are hard to grab, so give every base a small click margin.
+  const m = 2 / cam.zoom;
+  if (b.shape === 'round') return (p.x / (b.w / 2 + m)) ** 2 + (p.y / (b.h / 2 + m)) ** 2 <= 1;
+  const inBox = Math.abs(p.x) <= b.w / 2 + m && Math.abs(p.y) <= b.h / 2 + m;
+  if (!inBox) return false;
+  // A triangular footprint is only half its box, so the empty half must not answer clicks.
+  if (b.terrain === 'zone-tri' || b.terrain === 'zone-tri-m') {
+    const flip = b.terrain === 'zone-tri-m' ? -1 : 1;
+    const u = (p.x * flip + b.w / 2) / b.w;       // 0 at the upright edge, 1 at the point
+    const v = (p.y + b.h / 2) / b.h;             // 0 at the top, 1 at the base
+    return u <= v + m / b.w;
+  }
+  return true;
+}
+function handlePos(b) {
+  const a = b.rot * Math.PI / 180, d = b.h / 2 + HANDLE_PX / cam.zoom;
+  return { x: b.x + Math.sin(a) * d, y: b.y - Math.cos(a) * d };
+}
+// A stand always wins the click, so a big wood never steals the model standing in it.
+function pick(wx, wy) {
+  const top = [...bases].reverse();
+  return top.find(b => isStand(b) && hits(b, wx, wy))
+      || top.find(b => b.template && hits(b, wx, wy))
+      || (board.lockTerrain ? null : top.find(b => hits(b, wx, wy)))
+      || null;
+}
+
+
+// Small deterministic generator: the same seed always paints the same battlefield,
+// so a saved table looks identical when it loads.
+// FNV style string hash: turns a base id into a stable seed.
+function hashId(str) {
+  let h = 2166136261;
+  for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function rng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/* ---------- model ---------- */
+
+const newId = () => `${clientId}-${nextId++}`;
+const ownId = id => typeof id === 'string' && id.startsWith(clientId + '-');
+const mine = b => b.owner === clientId;
+
+function makeBase(o) {
+  return Object.assign({
+    id: newId(), x: 0, y: 0, rot: 0, w: 20, h: 20, shape: 'rect',
+    color: COLORS[0], label: '', desc: '', group: '', gkey: '', model: '',
+    speed: 0, dc: 0, dmg: 0, terrain: '', template: '', owner: clientId,
+  }, o);
+}
+// While a peer is linked, each player commands only their own pieces. Terrain belongs to
+// the table and stays shared. Without a link everything is yours, so solo play is untouched.
+const linked = () => !!(chan && chan.readyState === 'open');
+const movable = b => !linked() || !!b.terrain || mine(b);
+const foreign = b => linked() && !b.terrain && !mine(b);
+const ownsGroup = key => !linked() || bases.some(b => b.gkey === key && mine(b));
+
+// Terrain and templates share the base record, so dragging and resizing need no new code.
+const isStand = b => !b.terrain && !b.template;
+// "not a stand" is not the same as "terrain" now that templates exist, so say which.
+const isTerrain = b => !!b.terrain;
+const stands = () => bases.filter(isStand);
+const terrainPieces = () => bases.filter(isTerrain);
+const grabbable = b => !isTerrain(b) || !board.lockTerrain;
+function addBase(size, wx, wy) {
+  const b = makeBase({ x: wx, y: wy, w: size.w, h: size.h, shape: size.shape || 'rect',
+                       color: COLORS[bases.length % COLORS.length] });
+  bases.push(b);
+  setSel([b.id]);
+  return b;
+}
+const snapshot = () => ({ format: TABLE_FORMAT, version: 1, game: GAME.id,
+                          bases, cam, board, nextId, groups, measures,
+                          list: listText, title: listTitle });
+function persist(sync = true) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
+  if (sync) sendState();             // a settled change also goes to the other player
+}
+function adopt(s) {
+  if (!s || !Array.isArray(s.bases)) throw new Error('no bases array');
+  bases = s.bases.map(b => makeBase(b));       // fill fields an older file may lack
+  Object.assign(cam, s.cam || {});
+  Object.assign(board, s.board || {});
+  nextId = Math.max(s.nextId || 1, 1 + bases.reduce((m, b) =>
+    ownId(b.id) ? Math.max(m, +String(b.id).slice(clientId.length + 1) || 0) : m, 0));
+  groups = s.groups || {};
+  measures = Array.isArray(s.measures) ? s.measures : [];
+  migrateGroups();
+  if (s.game && GAMES[s.game] && s.game !== GAME.id) {
+    useGame(s.game);
+    applyGameToPanel();
+  }
+  listText = s.list || '';
+  listTitle = s.title || '';
+  pending = null;
+}
+// Tables saved before formations had a key of their own hold only the printed group name,
+// and their groups object is keyed by that name. Without this, such a table loads with no
+// formation selected ever: no actions, no blast markers, no badges.
+function migrateGroups() {
+  const moved = {};
+  for (const b of bases) {
+    if (!isStand(b) || !b.group || b.gkey) continue;
+    b.gkey = `${b.owner || clientId}#${b.group}`;
+    const old = groups[b.group];
+    if (old && !groups[b.gkey]) moved[b.gkey] = old;
+  }
+  Object.assign(groups, moved);
+  // Drop the name keyed leftovers, so a formation is not counted twice.
+  for (const key of Object.keys(groups)) {
+    if (!key.includes('#') && bases.some(b => b.group === key)) delete groups[key];
+  }
+}
+
+function restore() {
+  try { adopt(JSON.parse(localStorage.getItem(STORE_KEY) || 'null')); return true; }
+  catch { return false; }
+}
+function fitBoard() {
+  const pad = 60;
+  cam.x = 0; cam.y = 0;
+  cam.zoom = Math.max(0.05, Math.min(
+    (canvas.clientWidth - pad * 2) / board.w,
+    (canvas.clientHeight - pad * 2) / board.h));
+}
+function commit() { persist(); draw(); }
+
+/* ---------- army list import ---------- */
+
+// Split on commas that sit outside brackets, so "(with 2x Big guns)" stays whole.
+function splitTop(line) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of line) {
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map(s => s.trim()).filter(Boolean);
+}
+
+function parseArmy(text) {
+  const lines = text.split('\n').map(l => l.trim());
+  const bar = lines.findIndex(l => /^={3,}$/.test(l));
+  const army = { name: bar > 0 ? lines[0] : '', force: bar > 1 ? lines[1] : '', formations: [] };
+  let cur = null;
+  for (let i = bar + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l || /^-{3,}$/.test(l)) continue;
+    // A formation header ends in its points cost; model lines never do.
+    const head = l.match(/^(.+?)\s*\[(\d+)\]$/);
+    if (head) {
+      cur = { name: head[1].trim(), points: +head[2], models: [] };
+      army.formations.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    for (const part of splitTop(l)) {
+      const m = part.match(/^(\d+)\s*x?\s+(.+)$/);
+      cur.models.push({ count: m ? +m[1] : 1, name: (m ? m[2] : part).trim() });
+    }
+  }
+  return army;
+}
+
+// The Warhammer 40,000 app SHORT export. One unit per line, with an optional model count:
+//
+//   Xenos - Orks - Dread Mob, More Dakka!
+//
+//   Boss Snikrot (75pts)
+//   10x Boyz (75pts)
+//   6x Killa Kans (240pts)
+//
+// The leading count is read as models in that unit, which is what "10x Boyz" means. A
+// repeated single model datasheet that an exporter collapsed into "2x" therefore arrives as
+// one unit of two: select one and use Ungroup if you want them apart.
+const PTS_LINE = /^(?:(\d+)\s*x\s*)?(.+?)\s*\((\d+)\s*(?:pts|points|pt)\)\s*$/i;
+
+function parse40kShort(text) {
+  const army = { name: '', force: '', formations: [] };
+  for (let raw of text.split('\n')) {
+    const line = raw.trim().replace(/^[-*\u2022]\s*/, '');
+    if (!line) continue;
+    // Totals and section headings carry no models, so they never become a unit.
+    if (/^(total|points|army|detachment|faction|list)\b.*:/i.test(line)) continue;
+    if (/^\(?\d+\s*(?:pts|points)\b/i.test(line)) continue;
+
+    const m = line.match(PTS_LINE);
+    if (!m) {
+      // The first line without a cost names the army; later ones are section headings.
+      if (!army.name) army.name = line;
+      else if (!army.force && /[a-z]/.test(line) && line.length < 60) army.force = line;
+      continue;
+    }
+    const count = Math.max(1, Math.min(60, +m[1] || 1));
+    const name = m[2].trim();
+    army.formations.push({ name, points: +m[3], models: [{ count, name }] });
+  }
+  return army;
+}
+
+// Which format a paste is in, decided by what the text actually contains rather than by
+// which game is selected: a NetEA list ends its headers in [points], a 40k list ends its
+// unit lines in (points).
+function sniffFormat(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const netea = lines.filter(l => /\[\d+\]\s*$/.test(l)).length;
+  const short40k = lines.filter(l => PTS_LINE.test(l)).length;
+  if (!netea && !short40k) return null;
+  return short40k > netea ? 'w40k' : 'netea';
+}
+
+const PARSERS = { netea: parseArmy, w40k: parse40kShort };
+
+// Label forms from short to long. "Deth Kopta" -> DK, "Warbike" -> WA, WAR, WARB, WARBI.
+function shortForms(name) {
+  const clean = name.replace(/\(.*?\)/g, '').trim();
+  const words = clean.split(/[\s-]+/).filter(Boolean);
+  const letters = clean.replace(/[^A-Za-z0-9]/g, '');
+  const ini = words.length > 1 ? words.map(w => w[0]).join('') : letters.slice(0, 2);
+  return [ini, letters.slice(0, 3), letters.slice(0, 4), letters.slice(0, 5), letters.slice(0, 6)]
+    .map(s => s.toUpperCase() || '?');
+}
+
+// Warbike and Warbuggy both start with W, so a plain initial hides the difference.
+// Each name takes the shortest form that no other name in the army needs.
+function buildLabels(names) {
+  let left = [...new Set(names)];
+  const map = new Map(), taken = new Set();
+  for (let tier = 0; tier < 5 && left.length; tier++) {
+    const byForm = new Map();
+    for (const n of left) {
+      const f = shortForms(n)[tier];
+      byForm.set(f, (byForm.get(f) || []).concat(n));
+    }
+    const clash = [];
+    for (const [form, group] of byForm) {
+      if (group.length === 1 && !taken.has(form)) { map.set(group[0], form); taken.add(form); }
+      else clash.push(...group);
+    }
+    left = clash;
+  }
+  left.forEach((n, i) => map.set(n, `X${i + 1}`));   // give up on prefixes, stay unique
+  return map;
+}
+
+// A formation with no listed models is still one stand, for example a lone Landa.
+const modelsOf = f => f.models.length ? f.models : [{ count: 1, name: f.name }];
+const countOf = f => modelsOf(f).reduce((n, m) => n + m.count, 0);
+
+// specs maps a model name to its own base size, speed and damage capacity, so a saved
+// profile keeps what you set by hand. Anything unlisted falls back to the chosen default.
+function importArmy(text, size, replace, specs) {
+  const format = sniffFormat(text) || GAME.listFormat || 'netea';
+  const army = (PARSERS[format] || parseArmy)(text);
+  if (!army.formations.length) {
+    throw new Error('found no unit lines. A NetEA list needs "NAME [points]" headers, ' +
+                    'a Warhammer 40,000 list needs "10x Boyz (75pts)" lines');
+  }
+  const empty = army.formations.filter(f => !f.models.length).length;
+  const specOf = name => Object.assign({ shape: 'rect', speed: 0, dc: 0 },
+                                       size, (specs && specs[name]) || {});
+  const labels = buildLabels(army.formations.flatMap(f => modelsOf(f).map(m => m.name)));
+
+  // Replacing the army keeps the terrain: you lay the table out once, then swap armies.
+  // Replacing your army leaves the terrain and the other player's army untouched.
+  if (replace) {
+    const dropped = new Set(bases.filter(b => isStand(b) && mine(b)).map(b => b.gkey));
+    bases = bases.filter(b => !(isStand(b) && mine(b)));
+    for (const k of dropped) delete groups[k];
+  }
+  sel.clear();
+  pending = null;
+  const placed = [];                 // the stands this import created, for the mirror step
+
+  const gap = 3, blockGap = 18, rowGap = 26, margin = 40, maxCols = 6;
+  // Wrap inside half the table width, so the army lands as a deployment block.
+  const left = -board.w / 2 + margin, right = left + board.w / 2;
+  let cx = left, cy = -board.h / 2 + margin, rowH = 0, added = 0;
+
+  army.formations.forEach((f, fi) => {
+    // One model type per row: a mixed formation reads as 4 Warbike then 4 Warbuggy.
+    const rows = modelsOf(f).map(m => {
+      const s = specOf(m.name);
+      const cols = Math.min(maxCols, m.count);
+      return { m, s, cols, lines: Math.ceil(m.count / cols) };
+    });
+    const bw = Math.max(...rows.map(r => r.cols * (r.s.w + gap) - gap));
+    const bh = rows.reduce((n, r) => n + r.lines * (r.s.h + gap), 0) - gap;
+
+    if (cx > left && cx + bw > right) { cx = left; cy += rowH + rowGap; rowH = 0; }
+
+    const color = COLORS[fi % COLORS.length];
+    // Number the formation for the player, but key it by client: both armies can hold a
+    // formation called "1. KULT OF SPEED".
+    const tag = `${fi + 1}. ${f.name} [${f.points}]`;
+    const gkey = `${clientId}#${fi + 1}`;
+    groups[gkey] = { action: '', bm: 0 };
+    let yoff = 0;
+    for (const r of rows) {
+      for (let i = 0; i < r.m.count; i++) {
+        const col = i % r.cols, line = Math.floor(i / r.cols);
+        const stand = makeBase({
+          x: Math.round(cx + col * (r.s.w + gap) + r.s.w / 2),
+          y: Math.round(cy + yoff + line * (r.s.h + gap) + r.s.h / 2),
+          w: r.s.w, h: r.s.h, shape: r.s.shape, speed: r.s.speed, dc: r.s.dc,
+          color, label: labels.get(r.m.name), model: r.m.name,
+          desc: `${tag}\n${r.m.name}`, group: tag, gkey,
+        });
+        bases.push(stand);
+        placed.push(stand);
+        added++;
+      }
+      yoff += r.lines * (r.s.h + gap);
+    }
+    cx += bw + blockGap;
+    rowH = Math.max(rowH, bh);
+  });
+
+  // The joiner deploys in the opposite corner, mirrored through the table centre, so the
+  // two armies start apart and face each other.
+  if (deployCorner() === 'br') {
+    for (const b of placed) { b.x = -b.x; b.y = -b.y; b.rot = (b.rot + 180) % 360; }
+  }
+
+  listText = text;
+  listTitle = army.name || army.force || '';
+  syncForm();
+  return { format, formations: army.formations.length, stands: added,
+           name: army.name, force: army.force, empty,
+           breakdown: army.formations.map(f => `${countOf(f)} × ${f.name}`) };
+}
+
+/* ---------- army profiles ---------- */
+
+// A profile is the army list plus the per model choices you settled on.
+function modelSpecs() {
+  const out = {};
+  for (const b of bases) {
+    if (b.model && !out[b.model]) out[b.model] = { w: b.w, h: b.h, shape: b.shape, speed: b.speed, dc: b.dc };
+  }
+  return out;
+}
+function makeProfile(name) {
+  return { format: PROFILE_FORMAT, version: 1, name, title: listTitle,
+           list: listText, sizes: modelSpecs(), board: { w: board.w, h: board.h } };
+}
+function readProfiles() {
+  try {
+    const a = JSON.parse(localStorage.getItem(PROFILE_KEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch { return []; }
+}
+const writeProfiles = list => localStorage.setItem(PROFILE_KEY, JSON.stringify(list));
+
+// A terrain setup is the table itself: every piece, plus the board size and surface.
+// Armies are deliberately left out, so you can drop any two armies onto a saved table.
+function makeTerrainSetup(name) {
+  return {
+    format: TERRAIN_FORMAT, version: 1, name,
+    board: { w: board.w, h: board.h, texture: board.texture, seed: board.seed, grid: board.grid !== false },
+    pieces: terrainPieces().map(b => ({
+      kind: b.terrain, x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot,
+    })),
+  };
+}
+function readSetups() {
+  try {
+    const a = JSON.parse(localStorage.getItem(TERRAIN_KEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch { return []; }
+}
+const writeSetups = list => localStorage.setItem(TERRAIN_KEY, JSON.stringify(list));
+
+function applyTerrainSetup(p) {
+  if (!Array.isArray(p.pieces)) throw new Error('this setup holds no terrain');
+  if (p.board) Object.assign(board, p.board);
+  // Only the terrain is replaced: both armies stay exactly where they stand.
+  bases = bases.filter(b => !isTerrain(b));
+  for (const t of p.pieces) {
+    bases.unshift(makeBase({
+      terrain: t.kind || 'woods', owner: 'table',
+      x: t.x || 0, y: t.y || 0, w: t.w || 100, h: t.h || 80, rot: t.rot || 0,
+    }));
+  }
+  sel.clear();
+  syncBoardForm(); syncForm(); commit();
+  return p.pieces.length;
+}
+
+function applyProfile(p) {
+  if (!p.list) throw new Error('this profile holds no army list');
+  if (p.board) Object.assign(board, p.board);
+  const r = importArmy(p.list, SIZES[+$('isize').value], true, p.sizes);
+  syncBoardForm(); fitBoard(); commit();
+  return r;
+}
+
+/* ---------- movement ---------- */
+
+// The formation moves at the speed of its slowest stand, so that sets the allowance.
+function moveLimit() {
+  const picked = selBases().filter(isStand);
+  if (!picked.length) return null;
+  const tag = selGroup();
+  const act = hasActions()
+    ? (tag ? actionOf(groupState(tag).action) : NO_ACTION)
+    : { name: statLabel('speed'), mult: 1 };
+  if (act.mult === null) return null;             // no action declared yet, so no allowance
+  const speeds = picked.map(b => b.speed).filter(s => s > 0);
+  if (!speeds.length) return null;
+  return { allowMm: statToMm(Math.min(...speeds)) * act.mult, action: act };
+}
+
+function showMoveBar() {
+  const bar = $('move-bar');
+  if (!pending) { bar.classList.remove('on'); return; }
+  const dist = Math.hypot(pending.dx, pending.dy);
+  const lim = pending.limit;
+  $('move-dist').textContent = showLen(dist);
+  $('move-dist').className = lim && dist > lim.allowMm ? 'over' : '';
+  // A sandbox measures, it does not referee: any move is accepted whatever this says.
+  $('move-limit').textContent = lim
+    ? `${lim.action.name} allowance ${showLen(lim.allowMm)}`
+    : 'no move value set, so nothing to compare';
+  bar.classList.add('on');
+}
+function confirmMove() {
+  if (!pending) return;
+  pending = null;
+  showMoveBar(); commit();
+}
+function undoMove() {
+  if (!pending) return;
+  for (const f of pending.from) {
+    const b = bases.find(x => x.id === f.id);
+    if (b) { b.x = f.x; b.y = f.y; }
+  }
+  pending = null;
+  showMoveBar(); commit();
+}
+$('move-ok').addEventListener('click', confirmMove);
+$('move-undo').addEventListener('click', undoMove);
+
+// Sampling along the line rather than solving each shape keeps one hit test as the single
+// source of truth for what counts as being inside a piece of terrain.
+function crossedTerrain(x1, y1, x2, y2) {
+  const pieces = bases.filter(isTerrain);
+  if (!pieces.length) return [];
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 1) return [];
+  const steps = Math.max(2, Math.min(300, Math.round(len / 5)));
+  const found = new Map();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+    for (const p of pieces) {
+      if (!found.has(p.id) && hits(p, x, y)) found.set(p.id, p);
+    }
+  }
+  return [...found.values()];
+}
+
+const measureLen = m => Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+
+// How far a point sits from a line, in world units: used to pick a line for removal.
+function distToSegment(px, py, m) {
+  const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((px - m.x1) * dx + (py - m.y1) * dy) / len2)) : 0;
+  return Math.hypot(px - (m.x1 + dx * t), py - (m.y1 + dy * t));
+}
+
+/* ---------- drawing ---------- */
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+// Surface palettes: [ground, mottle dark, mottle light, crater floor, crater rim]
+const SURFACES = {
+  dust: ['#4e4534', '#3c3427', '#635641', '#2b251b', '#75644a'],
+  ash:  ['#41434a', '#34363c', '#53555e', '#26272c', '#63656f'],
+};
+
+// The surface is painted once into an offscreen canvas at 1 pixel per millimetre,
+// then stretched. Repainting it per frame would stall the drag.
+let surface = null, surfaceKey = '';
+function buildSurface() {
+  const key = `${board.texture}|${board.seed}|${board.w}x${board.h}`;
+  if (surfaceKey === key) return surface;
+  surfaceKey = key;
+  if (board.texture === 'plain' || !SURFACES[board.texture]) { surface = null; return null; }
+
+  const [ground, dark, light, floor, rim] = SURFACES[board.texture];
+  const W = Math.min(2600, board.w), H = Math.min(1800, board.h);
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const g = off.getContext('2d');
+  const rand = rng(board.seed);
+  const between = (a, b) => a + rand() * (b - a);
+
+  g.fillStyle = ground;
+  g.fillRect(0, 0, W, H);
+
+  // Broad dirt patches first, so later detail sits on an uneven ground tone.
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * W, y = rand() * H, r = between(40, 200);
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, (i % 2 ? light : dark) + '55');
+    grad.addColorStop(1, '#00000000');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+
+  // Craters: a dark bowl with a lit rim on one side.
+  for (let i = 0; i < 26; i++) {
+    const x = rand() * W, y = rand() * H, r = between(12, 46);
+    const squash = between(0.6, 1);
+    const a = rand() * Math.PI * 2;
+    g.save();
+    g.translate(x, y); g.rotate(a); g.scale(1, squash);
+    g.beginPath(); g.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+    g.fillStyle = rim + 'aa'; g.fill();
+    const bowl = g.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+    bowl.addColorStop(0, floor);
+    bowl.addColorStop(1, dark + 'cc');
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+    g.fillStyle = bowl; g.fill();
+    g.restore();
+  }
+
+  // Grit and scorch flecks to break up the gradients.
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * W, y = rand() * H, r = between(0.5, 2.2);
+    g.fillStyle = (rand() > 0.5 ? light : dark) + '66';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+
+  // A few dry cracks.
+  g.lineCap = 'round';
+  for (let i = 0; i < 22; i++) {
+    let x = rand() * W, y = rand() * H;
+    g.strokeStyle = dark + '99';
+    g.lineWidth = between(0.6, 2);
+    g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 6; s++) {
+      x += between(-45, 45); y += between(-30, 30);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  surface = off;
+  return surface;
+}
+
+function drawBoard() {
+  const tl = toScreen(-board.w / 2, -board.h / 2);
+  const r = { tl, w: board.w * cam.zoom, h: board.h * cam.zoom };
+  const surf = buildSurface();
+  if (surf) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(surf, r.tl.x, r.tl.y, r.w, r.h);
+  } else {
+    ctx.fillStyle = '#191d22';
+    ctx.fillRect(r.tl.x, r.tl.y, r.w, r.h);
+  }
+  return r;
+}
+
+// Each terrain kind draws in its own millimetre frame, seeded by its id so the
+// scatter inside a wood or crater field never jitters between frames.
+function drawTerrain(b, isSel) {
+  const s = toScreen(b.x, b.y);
+  const rand = rng(hashId(b.id));
+  const hw = b.w / 2, hh = b.h / 2;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.rotate(b.rot * Math.PI / 180);
+  ctx.lineWidth = 1 / cam.zoom;
+
+  const blob = (fill, stroke) => {
+    ctx.beginPath();
+    const steps = 14;
+    for (let i = 0; i <= steps; i++) {
+      const a = i / steps * Math.PI * 2;
+      const k = 0.82 + rand() * 0.26;
+      const x = Math.cos(a) * hw * k, y = Math.sin(a) * hh * k;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke; ctx.stroke();
+  };
+
+  if (b.terrain === 'woods') {
+    blob('#22331fdd', '#3e5c37');
+    for (let i = 0; i < Math.max(6, (b.w * b.h) / 900); i++) {
+      const x = (rand() - 0.5) * b.w * 0.86, y = (rand() - 0.5) * b.h * 0.86;
+      const r = 4 + rand() * 5;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = ['#2f5128', '#3a6330', '#274421'][i % 3];
+      ctx.fill();
+      ctx.strokeStyle = '#1a2b17'; ctx.stroke();
+    }
+  } else if (b.terrain === 'hill') {
+    blob('#4a4133aa', '#6b5c46');
+    ctx.globalAlpha = 0.75;                     // inner contour reads as height
+    ctx.beginPath();
+    ctx.ellipse(0, 0, hw * 0.6, hh * 0.6, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#7d6b51'; ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else if (b.terrain === 'crater') {
+    blob('#2a241cbb', '#574a39');
+    for (let i = 0; i < 4; i++) {
+      const x = (rand() - 0.5) * b.w * 0.7, y = (rand() - 0.5) * b.h * 0.7;
+      const r = 6 + rand() * Math.min(b.w, b.h) * 0.18;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#1d1913cc'; ctx.fill();
+      ctx.strokeStyle = '#6a5a44'; ctx.stroke();
+    }
+  } else if (b.terrain === 'water') {
+    blob('#20343dcc', '#3d6272');
+    ctx.strokeStyle = '#5a8898aa';
+    for (let i = 0; i < 5; i++) {
+      const y = (i / 4 - 0.5) * b.h * 0.6;
+      ctx.beginPath();
+      for (let x = -hw * 0.9; x <= hw * 0.9; x += b.w / 16) {
+        ctx.lineTo(x, y + Math.sin(x / 14 + i) * b.h * 0.05);
+      }
+      ctx.stroke();
+    }
+  } else if (b.terrain === 'road') {
+    ctx.fillStyle = '#4d4433cc';
+    ctx.fillRect(-hw, -hh, b.w, b.h);
+    ctx.strokeStyle = '#665a44';
+    ctx.beginPath(); ctx.moveTo(-hw, -hh); ctx.lineTo(hw, -hh);
+    ctx.moveTo(-hw, hh); ctx.lineTo(hw, hh); ctx.stroke();
+    ctx.setLineDash([b.w / 22, b.w / 22]);
+    ctx.strokeStyle = '#8a7c5f88';
+    ctx.beginPath(); ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (b.terrain === 'wall') {
+    ctx.fillStyle = '#54504aee';
+    ctx.fillRect(-hw, -hh, b.w, b.h);
+    ctx.strokeStyle = '#6e6a62';
+    for (let x = -hw; x <= hw; x += Math.max(6, b.w / 12)) {
+      ctx.beginPath(); ctx.moveTo(x, -hh); ctx.lineTo(x, hh); ctx.stroke();
+    }
+    ctx.strokeRect(-hw, -hh, b.w, b.h);
+  } else if (b.terrain === 'zone' || b.terrain === 'zone-tri' || b.terrain === 'zone-tri-m') {
+    // Area terrain footprint: the shape matters more than the scenery on it, so it draws as
+    // a marked out zone with a hatched border and its size in the ruleset's unit.
+    // The hatch loop starts a new path per stroke, so the outline has to be laid down
+    // again before it is stroked. Otherwise the border draws the last hatch line instead.
+    const zonePath = () => {
+      ctx.beginPath();
+      if (b.terrain === 'zone') {
+        ctx.rect(-hw, -hh, b.w, b.h);
+      } else {
+        const flip = b.terrain === 'zone-tri-m' ? -1 : 1;
+        ctx.moveTo(-hw * flip, -hh);
+        ctx.lineTo(-hw * flip, hh);
+        ctx.lineTo(hw * flip, hh);
+        ctx.closePath();
+      }
+    };
+    zonePath();
+    ctx.fillStyle = '#3f4a3aaa';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = '#6f7f63aa';                // hatching reads as "area terrain"
+    ctx.lineWidth = 1;
+    const step = Math.max(6, Math.min(b.w, b.h) / 6);
+    for (let x = -hw - b.h; x <= hw + b.h; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, -hh);
+      ctx.lineTo(x + b.h, hh);
+      ctx.stroke();
+    }
+    ctx.restore();
+    zonePath();
+    ctx.strokeStyle = '#8ba07c';
+    ctx.lineWidth = 1.5 / cam.zoom;
+    ctx.stroke();
+  } else {                                       // ruins and building
+    const solid = b.terrain === 'building';
+    ctx.fillStyle = solid ? '#484441ee' : '#3d3a37cc';
+    ctx.fillRect(-hw, -hh, b.w, b.h);
+    ctx.strokeStyle = '#6b6560';
+    ctx.strokeRect(-hw, -hh, b.w, b.h);
+    if (solid) {
+      for (let i = 0; i < 6; i++) {              // windows
+        const x = -hw + 4 + rand() * (b.w - 12), y = -hh + 4 + rand() * (b.h - 10);
+        ctx.fillStyle = '#22201ecc';
+        ctx.fillRect(x, y, 5, 4);
+      }
+    } else {
+      for (let i = 0; i < 10; i++) {             // broken walls and rubble
+        const x = -hw + rand() * b.w, y = -hh + rand() * b.h;
+        ctx.fillStyle = '#5a544ecc';
+        ctx.fillRect(x, y, 3 + rand() * 12, 3 + rand() * 5);
+      }
+      ctx.strokeStyle = '#7a736c';
+      ctx.beginPath();
+      ctx.moveTo(-hw, hh * 0.2); ctx.lineTo(hw * 0.1, -hh * 0.4); ctx.lineTo(hw, hh * 0.3);
+      ctx.stroke();
+    }
+  }
+
+  if (isSel) {
+    ctx.setLineDash([5 / cam.zoom, 4 / cam.zoom]);
+    ctx.lineWidth = 2 / cam.zoom;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeRect(-hw, -hh, b.w, b.h);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  if (isSel) {
+    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const txt = `${toUnit(b.w).toFixed(1)} x ${toUnit(b.h).toFixed(1)} ${unit().name}`;
+    const top = s.y - Math.max(b.w, b.h) / 2 * cam.zoom - 4;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#14161acc';
+    ctx.strokeText(txt, s.x, top);
+    ctx.fillStyle = '#cdd3da';
+    ctx.fillText(txt, s.x, top);
+  }
+}
+
+function drawBoardEdge(r) {
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = '#3d444d'; ctx.lineWidth = 1;
+  ctx.beginPath();                                  // halfway line across the long axis
+  ctx.moveTo(r.tl.x, r.tl.y + r.h / 2);
+  ctx.lineTo(r.tl.x + r.w, r.tl.y + r.h / 2);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = '#7d8792'; ctx.lineWidth = 2;
+  ctx.strokeRect(r.tl.x, r.tl.y, r.w, r.h);
+
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillStyle = '#6f7883';
+  const inUnit = v => toUnit(v).toFixed(0);
+  ctx.fillText(`${board.w} x ${board.h} mm  (${inUnit(board.w)} x ${inUnit(board.h)} ${unit().name})`,
+               r.tl.x, r.tl.y - 6);
+}
+
+function drawGrid() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const tl = toWorld(0, 0), br = toWorld(W, H);
+  // Over a painted surface the fine grid turns into graph paper, so it needs more
+  // room per line and a fainter ink.
+  const painted = !!surface;
+  const steps = painted ? [[10, '#ffffff0e', 12], [100, '#ffffff22', 6]]
+                        : [[10, '#20242a', 6], [100, '#2e343c', 6]];
+  for (const [step, color, minPx] of steps) {
+    if (step * cam.zoom < minPx) continue;             // too dense to read
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = Math.ceil(tl.x / step) * step; x <= br.x; x += step) {
+      const s = toScreen(x, 0).x; ctx.moveTo(s, 0); ctx.lineTo(s, H);
+    }
+    for (let y = Math.ceil(tl.y / step) * step; y <= br.y; y += step) {
+      const s = toScreen(0, y).y; ctx.moveTo(0, s); ctx.lineTo(W, s);
+    }
+    ctx.stroke();
+  }
+}
+
+function pathBase(b) {
+  ctx.beginPath();
+  if (b.shape === 'round') ctx.ellipse(0, 0, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+  else ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h);
+}
+
+// Where a stand stood before the move in progress, drawn so you can judge the distance.
+function drawGhost(b, x, y) {
+  const s = toScreen(x, y);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.rotate(b.rot * Math.PI / 180);
+  pathBase(b);
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = b.color;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([4 / cam.zoom, 3 / cam.zoom]);
+  ctx.lineWidth = 1 / cam.zoom;
+  ctx.strokeStyle = '#ffffff88';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBase(b, isSel) {
+  const s = toScreen(b.x, b.y);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.rotate(b.rot * Math.PI / 180);
+
+  pathBase(b);
+  ctx.fillStyle = b.color;
+  ctx.fill();
+  ctx.lineWidth = (isSel ? 2.5 : 1) / cam.zoom;
+  ctx.strokeStyle = isSel ? '#ffffff' : '#00000066';
+  ctx.stroke();
+
+  // Facing arrow: the front of a base points to -y in its own frame.
+  const t = Math.min(b.w, b.h) * 0.34;
+  ctx.beginPath();
+  ctx.moveTo(0, -b.h / 2 + t * 0.25);
+  ctx.lineTo(-t * 0.6, -b.h / 2 + t);
+  ctx.lineTo(t * 0.6, -b.h / 2 + t);
+  ctx.closePath();
+  ctx.fillStyle = '#00000088';
+  ctx.fill();
+  ctx.restore();
+
+  // Labels stay upright and screen-sized so they never mirror or shrink away.
+  // A label that does not fit its base is dropped, otherwise neighbours smear together.
+  if (b.label && Math.min(b.w, b.h) * cam.zoom > 7) {
+    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+    if (ctx.measureText(b.label).width <= Math.max(b.w, b.h) * cam.zoom - 2) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#000000aa';
+      ctx.strokeText(b.label, s.x, s.y);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(b.label, s.x, s.y);
+    }
+  }
+
+  // Health: wounds left for a game that counts wounds, damage taken for one that does not.
+  const dead = b.dc > 0 && b.dmg >= b.dc;
+  if (b.dc > 0 && b.w * cam.zoom > 20) {
+    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const y = s.y + Math.max(b.w, b.h) / 2 * cam.zoom + 2;
+    const txt = healthText(b);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000000aa';
+    ctx.strokeText(txt, s.x, y);
+    ctx.fillStyle = dead ? '#e08a7a' : '#cdd3da';
+    ctx.fillText(txt, s.x, y);
+  }
+  // A model with nothing left is crossed out rather than silently normal.
+  if (dead) {
+    const r = Math.min(b.w, b.h) / 2 * cam.zoom * 0.8;
+    ctx.strokeStyle = '#e08a7add';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r);
+    ctx.moveTo(s.x + r, s.y - r); ctx.lineTo(s.x - r, s.y + r);
+    ctx.stroke();
+  }
+
+}
+
+// The rotate knob for whatever single piece is selected, stand or terrain. It draws in its
+// own pass, so a neighbour never covers the one control you need to grab.
+function drawKnob(b) {
+  const s = toScreen(b.x, b.y), h = handlePos(b), hp = toScreen(h.x, h.y);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(hp.x, hp.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#3b6ea5'; ctx.fill(); ctx.stroke();
+}
+
+// A blast marker, drawn as a burst. Screen sized, so it stays readable at any zoom.
+function drawBurst(x, y, r) {
+  // A dark halo first: a burst has to read against dust, ash and a coloured base alike.
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.05, 0, Math.PI * 2);
+  ctx.fillStyle = '#1a0c04aa';
+  ctx.fill();
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const k = i % 2 ? r * 0.44 : r;
+    const px = x + Math.cos(a) * k, py = y + Math.sin(a) * k;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#f2913c';
+  ctx.strokeStyle = '#2a1409';
+  ctx.lineWidth = 1.5;
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.34, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe9a3';
+  ctx.fill();
+}
+
+// Points spread clockwise around a rectangle's edge, for markers that sit on a formation.
+function edgePoints(x0, y0, x1, y1, n) {
+  const w = x1 - x0, h = y1 - y0, per = 2 * (w + h);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    let d = (i / n) * per;
+    if (d < w) out.push({ x: x0 + d, y: y0 });
+    else if ((d -= w) < h) out.push({ x: x1, y: y0 + d });
+    else if ((d -= h) < w) out.push({ x: x1 - d, y: y1 });
+    else out.push({ x: x0, y: y1 - (d - w) });
+  }
+  return out;
+}
+
+// Area templates sit over everything: you need to see which stands are underneath.
+function drawTemplate(b, isSel) {
+  const s = toScreen(b.x, b.y);
+  const r = (b.w / 2) * cam.zoom;
+  const grad = ctx.createRadialGradient(s.x, s.y, r * 0.15, s.x, s.y, r);
+  grad.addColorStop(0, '#ff9c4a44');
+  grad.addColorStop(1, '#ff6a2a22');
+  ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.save();
+  ctx.setLineDash(isSel ? [] : [7, 5]);
+  ctx.lineWidth = isSel ? 2.5 : 1.5;
+  ctx.strokeStyle = isSel ? '#ffffff' : '#ffb27a';
+  ctx.stroke();
+  ctx.restore();
+  ctx.beginPath();                                   // centre cross, for aiming
+  ctx.moveTo(s.x - 5, s.y); ctx.lineTo(s.x + 5, s.y);
+  ctx.moveTo(s.x, s.y - 5); ctx.lineTo(s.x, s.y + 5);
+  ctx.strokeStyle = '#ffd0ad'; ctx.lineWidth = 1; ctx.stroke();
+  if (isSel || r > 26) {
+    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#14161acc';
+    const txt = showLen(b.w);
+    ctx.strokeText(txt, s.x, s.y - r - 3);
+    ctx.fillStyle = '#ffd0ad';
+    ctx.fillText(txt, s.x, s.y - r - 3);
+  }
+}
+
+// One badge per formation: the action it took and its blast markers.
+const MAX_BURSTS = 12;         // past this the count goes in the badge instead
+
+function drawGroupBadges() {
+  const byTag = new Map();
+  for (const b of bases) {
+    if (!b.gkey) continue;
+    const e = byTag.get(b.gkey) ||
+      { n: 0, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, color: b.color };
+    e.n++;
+    e.minX = Math.min(e.minX, b.x - b.w / 2);
+    e.minY = Math.min(e.minY, b.y - b.h / 2);
+    e.maxX = Math.max(e.maxX, b.x + b.w / 2);
+    e.maxY = Math.max(e.maxY, b.y + b.h / 2);
+    byTag.set(b.gkey, e);
+  }
+
+  // Blast markers sit on the formation, spread around its edge, so a formation under fire
+  // reads at a glance and a broken one is unmistakable.
+  for (const [tag, e] of byTag) {
+    const g = groups[tag];
+    if (!g || !g.bm) continue;
+    const tl = toScreen(e.minX, e.minY), br = toScreen(e.maxX, e.maxY);
+    const n = Math.min(g.bm, MAX_BURSTS);
+    const broken = g.bm >= e.n;
+    const r = broken ? 11 : 9;
+    const pad = r * 0.55;                          // sit just outside the edge, off the labels
+    for (const p of edgePoints(tl.x - pad, tl.y - pad, br.x + pad, br.y + pad, n)) {
+      drawBurst(p.x, p.y, r);
+    }
+  }
+  ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  for (const [tag, e] of byTag) {
+    const g = groups[tag];
+    if (!g || (!g.action && !g.bm)) continue;
+    const broken = g.bm >= e.n;
+    const parts = [];
+    if (g.action) parts.push(actionOf(g.action).name.toUpperCase());
+    if (g.bm > MAX_BURSTS) parts.push(`BM ${g.bm}`);   // too many to count by eye
+    if (broken) parts.push('BROKEN');
+    const txt = parts.join(' · ');
+    if (!txt) continue;
+    const p = toScreen(e.minX, e.minY);
+    const wide = ctx.measureText(txt).width;
+    ctx.fillStyle = '#14161acc';
+    ctx.fillRect(p.x - 3, p.y - 15, wide + 6, 14);
+    ctx.fillStyle = broken ? '#e08a7a' : e.color;
+    ctx.fillText(txt, p.x, p.y - 3);
+  }
+}
+
+function drawCard(x, y, lines) {
+  ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const wide = Math.max(...lines.map(l => ctx.measureText(l).width));
+  ctx.fillStyle = '#1e2126ee';
+  ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, y, wide + 16, lines.length * 16 + 12, 5);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e6e8eb';
+  lines.forEach((l, i) => ctx.fillText(l, x + 8, y + 6 + i * 16));
+}
+
+// A measuring laser. Bright, thin, and it names what it passes through, so a line of sight
+// argument is settled by looking rather than by talking.
+function drawMeasure(m, live) {
+  const a = toScreen(m.x1, m.y1), b = toScreen(m.x2, m.y2);
+  const len = measureLen(m);
+  const blocked = crossedTerrain(m.x1, m.y1, m.x2, m.y2);
+  const colour = blocked.length ? '#ff6b5f' : '#6ee7a0';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = colour + '33';                 // glow
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = live ? 2 : 1.5;
+  if (!live) ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const p of [a, b]) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = colour; ctx.fill();
+    ctx.strokeStyle = '#14161a'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+
+  const names = blocked.map(p => TERRAIN_LABEL[p.terrain] || p.terrain);
+  const through = names.length
+    ? `through ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`
+    : 'clear';
+  const txt = `${showLen(len)} · ${through}`;
+  ctx.font = '600 12px ui-monospace, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  ctx.lineWidth = 4; ctx.strokeStyle = '#14161acc';
+  ctx.strokeText(txt, mx, my - 7);
+  ctx.fillStyle = colour;
+  ctx.fillText(txt, mx, my - 7);
+}
+
+// The distance line: from where the selection started to where it sits now.
+function drawMoveLine(from, dx, dy, limit) {
+  if (!from.length || (!dx && !dy)) return;
+  const mid = arr => ({ x: arr.reduce((n, p) => n + p.x, 0) / arr.length,
+                        y: arr.reduce((n, p) => n + p.y, 0) / arr.length });
+  const a = mid(from), b = { x: a.x + dx, y: a.y + dy };
+  const sa = toScreen(a.x, a.y), sb = toScreen(b.x, b.y);
+  const dist = Math.hypot(dx, dy);
+  const over = limit && dist > limit.allowMm;
+
+  ctx.save();
+  ctx.strokeStyle = over ? '#e08a7a' : '#8ab4e8';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const p of [sa, sb]) { ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill(); }
+
+  // If an action and a speed are known, show the reach as a circle from the start.
+  if (limit) {
+    ctx.setLineDash([3, 5]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = over ? '#e08a7a88' : '#8ab4e888';
+    ctx.beginPath();
+    ctx.arc(sa.x, sa.y, limit.allowMm * cam.zoom, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  const txt = showLen(dist) + (limit ? ` / ${toUnit(limit.allowMm).toFixed(0)}` : '');
+  ctx.font = '600 12px ui-monospace, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const mx = (sa.x + sb.x) / 2, my = (sa.y + sb.y) / 2;
+  ctx.lineWidth = 4; ctx.strokeStyle = '#14161acc';
+  ctx.strokeText(txt, mx, my - 6);
+  ctx.fillStyle = over ? '#e08a7a' : '#cfe0f5';
+  ctx.fillText(txt, mx, my - 6);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  const rect = drawBoard();
+  if (board.grid !== false) drawGrid();
+  for (const b of bases) if (isTerrain(b)) drawTerrain(b, sel.has(b.id));
+  drawBoardEdge(rect);
+
+  // Ghosts sit under the stands, whether the drag is live or waiting to be confirmed.
+  const ghosts = drag && drag.mode === 'move' ? drag.from : (pending ? pending.from : null);
+  if (ghosts) {
+    for (const f of ghosts) {
+      const b = bases.find(x => x.id === f.id);
+      if (b) drawGhost(b, f.x, f.y);
+    }
+  }
+
+  for (const b of bases) if (isStand(b)) drawBase(b, sel.has(b.id));
+  drawGroupBadges();
+  for (const b of bases) if (b.template) drawTemplate(b, sel.has(b.id));
+  if (sel.size === 1 && lead()) drawKnob(lead());
+  for (const m of measures) drawMeasure(m, false);
+  if (measuring) drawMeasure(measuring, true);
+
+  if (ghosts) {
+    const b0 = bases.find(x => x.id === ghosts[0].id);
+    if (b0) drawMoveLine(ghosts, b0.x - ghosts[0].x, b0.y - ghosts[0].y,
+                         pending ? pending.limit : moveLimit());
+  }
+
+  if (drag && drag.mode === 'marquee') {
+    const a = toScreen(drag.x0, drag.y0), b = toScreen(drag.x1, drag.y1);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#8ab4e8'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#8ab4e822';
+    const r = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
+    ctx.fillRect(...r); ctx.strokeRect(...r);
+    ctx.restore();
+  }
+
+  // The base under the cursor wins the card; a mixed formation needs a per stand read.
+  const hover = hoverId === null ? null : bases.find(b => b.id === hoverId);
+  const one = hover || (sel.size === 1 ? lead() : null);
+  if (one && one.desc) {
+    const lines = one.desc.split('\n').slice(0, 6);
+    if (one.dc > 0) {
+      lines.push(showsRemaining() ? `${statLabel('dc')} ${healthText(one)} left`
+                                  : `${statLabel('dc')} ${healthText(one)}`);
+    }
+    if (one.speed > 0) lines.push(`${statLabel('speed')} ${one.speed} ${GAME.unit.name}`);
+    const p = hover ? { x: cursor.x, y: cursor.y + 14 } : toScreen(one.x + one.w / 2, one.y - 6);
+    drawCard(Math.min(p.x + 12, canvas.clientWidth - 230), p.y, lines);
+  }
+
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillStyle = '#6f7883';
+  const terrainCount = terrainPieces().length;
+  const templateCount = bases.filter(b => b.template).length;
+  const info = `${stands().length} stand(s)` +
+    (terrainCount ? ` · ${terrainCount} terrain` : '') +
+    (templateCount ? ` · ${templateCount} template` : '') +
+    (measures.length ? ` · ${measures.length} line` : '') +
+    ` · ${cam.zoom.toFixed(2)} px/mm` + (sel.size ? ` · ${sel.size} selected` : '');
+  ctx.fillText(info, canvas.clientWidth - 12, canvas.clientHeight - 44);
+}
+
+/* ---------- pointer ---------- */
+
+function localPointer(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const p = localPointer(e);
+  const w = toWorld(p.x, p.y);
+  canvas.setPointerCapture(e.pointerId);
+
+  if (e.button === 1 || spaceHeld) {
+    drag = { mode: 'pan', px: p.x, py: p.y, cx: cam.x, cy: cam.y };
+    return;
+  }
+  if (tool === 'measure') {
+    measuring = { x1: w.x, y1: w.y, x2: w.x, y2: w.y };
+    draw();
+    return;
+  }
+  // A fresh drag accepts the move waiting for confirmation, so state stays simple.
+  if (pending) confirmMove();
+
+  if (sel.size === 1) {
+    const b = lead(), h = handlePos(b), hs = toScreen(h.x, h.y);
+    if (Math.hypot(hs.x - p.x, hs.y - p.y) <= GRAB_PX) {
+      drag = { mode: 'rotate', id: b.id };
+      return;
+    }
+  }
+
+  // Topmost base wins, so later additions stay grabbable when stacked.
+  const hit = pick(w.x, w.y);
+  if (!hit) {
+    if (!e.shiftKey) sel.clear();
+    drag = { mode: 'marquee', x0: w.x, y0: w.y, x1: w.x, y1: w.y, add: e.shiftKey };
+    syncForm(); draw();
+    return;
+  }
+  if (e.shiftKey) {
+    if (sel.has(hit.id)) sel.delete(hit.id); else sel.add(hit.id);
+    syncForm(); draw();
+    return;
+  }
+  if (!sel.has(hit.id)) setSel([hit.id]);
+  if (!movable(hit)) { draw(); return; }     // theirs: select to read, never to drag
+  drag = { mode: 'move', ox: w.x, oy: w.y,
+           from: selBases().filter(movable).map(b => ({ id: b.id, x: b.x, y: b.y })) };
+  draw();
+});
+
+canvas.addEventListener('pointermove', e => {
+  const p = localPointer(e);
+  const w = toWorld(p.x, p.y);
+  if (measuring) {
+    measuring.x2 = w.x; measuring.y2 = w.y;
+    cursor = p;
+    draw();
+    return;
+  }
+  if (!drag) {
+    const over = pick(w.x, w.y);
+    canvas.style.cursor = tool === 'measure' ? 'crosshair'
+      : spaceHeld ? 'grab' : (over ? 'move' : 'default');
+    const id = over ? over.id : null;
+    cursor = p;
+    if (id !== hoverId) { hoverId = id; draw(); }
+    else if (id !== null) draw();          // keep the card with the pointer
+    return;
+  }
+  hoverId = null;
+  if (drag.mode === 'pan') {
+    cam.x = drag.cx - (p.x - drag.px) / cam.zoom;
+    cam.y = drag.cy - (p.y - drag.py) / cam.zoom;
+    draw();
+    return;
+  }
+  if (drag.mode === 'marquee') {
+    drag.x1 = w.x; drag.y1 = w.y;
+    const lo = { x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1) };
+    const hi = { x: Math.max(drag.x0, drag.x1), y: Math.max(drag.y0, drag.y1) };
+    if (!drag.add) sel.clear();
+    // Centre-in-box, so a box that clips an edge does not grab the whole stand.
+    for (const b of bases) {
+      if (!grabbable(b) || !movable(b)) continue;
+      if (b.x >= lo.x && b.x <= hi.x && b.y >= lo.y && b.y <= hi.y) sel.add(b.id);
+    }
+    syncForm(); draw();
+    return;
+  }
+  if (drag.mode === 'move') {
+    // Round the delta, not each base, so relative spacing inside a formation holds.
+    let dx = w.x - drag.ox, dy = w.y - drag.oy;
+    if (!e.shiftKey) { dx = Math.round(dx); dy = Math.round(dy); }
+    for (const f of drag.from) {
+      const b = bases.find(x => x.id === f.id);
+      if (b) { b.x = f.x + dx; b.y = f.y + dy; }
+    }
+    syncForm(); draw();
+    return;
+  }
+  if (drag.mode === 'rotate') {
+    const b = bases.find(x => x.id === drag.id);
+    if (!b) return;
+    let deg = Math.atan2(w.x - b.x, b.y - w.y) * 180 / Math.PI;
+    if (!e.shiftKey) deg = Math.round(deg / 15) * 15;   // Shift gives free rotation
+    b.rot = (deg + 360) % 360;
+    syncForm(); draw();
+  }
+});
+
+const endDrag = () => {
+  if (measuring) {
+    const m = measuring;
+    measuring = null;
+    // A drag draws a line and keeps it. A tap removes the line you tapped.
+    if (measureLen(m) >= 5) {
+      measures.push({ id: newId(), owner: clientId, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2 });
+    } else {
+      const near = 8 / cam.zoom;
+      const hit = [...measures].reverse().find(x => distToSegment(m.x1, m.y1, x) <= near);
+      if (hit) measures = measures.filter(x => x !== hit);
+    }
+    commit();
+    return;
+  }
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (d.mode === 'move' && d.from.length) {
+    const b = bases.find(x => x.id === d.from[0].id);
+    const dx = b ? b.x - d.from[0].x : 0, dy = b ? b.y - d.from[0].y : 0;
+    // Only a real move needs confirming; a click that shifts nothing does not.
+    if (dx || dy) pending = { from: d.from, dx, dy, limit: moveLimit() };
+  }
+  showMoveBar();
+  persist(d.mode !== 'pan');
+  draw();
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = localPointer(e);
+  const before = toWorld(p.x, p.y);
+  cam.zoom = Math.min(12, Math.max(0.05, cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  const after = toWorld(p.x, p.y);
+  cam.x += before.x - after.x;
+  cam.y += before.y - after.y;
+  persist(false);                    // your own zoom is not the other player's business
+  draw();
+}, { passive: false });
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerleave', () => { if (hoverId !== null) { hoverId = null; draw(); } });
+
+// Double click picks the whole formation, the usual reason to select many at once.
+canvas.addEventListener('dblclick', e => {
+  const p = localPointer(e);
+  const w = toWorld(p.x, p.y);
+  const hit = pick(w.x, w.y);
+  if (!hit) return;
+  setSel(hit.gkey ? bases.filter(b => b.gkey === hit.gkey).map(b => b.id) : [hit.id]);
+  draw();
+});
+
+/* ---------- keyboard ---------- */
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { spaceHeld = true; canvas.style.cursor = 'grab'; }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+
+  if (pending && (e.key === 'Enter' || e.key === 'Escape' || e.key.toLowerCase() === 'z')) {
+    if (e.key === 'Enter') confirmMove(); else undoMove();
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape' && tool === 'measure') {   // put the laser down
+    setTool('select');
+    e.preventDefault();
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+    setSel(stands().filter(movable).map(b => b.id));   // your army only, not theirs
+    e.preventDefault(); draw();
+    return;
+  }
+  if (!selBases().some(movable)) return;
+  const step = e.shiftKey ? 10 : 1;
+  const turn = e.shiftKey ? 5 : 15;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  const k = e.key.toLowerCase();
+  if (moves[e.key]) nudgeSel(moves[e.key][0], moves[e.key][1]);
+  else if (k === 'q') rotateSel(-turn);
+  else if (k === 'e') rotateSel(turn);
+  else if (e.key === 'Delete') deleteSel();
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') { spaceHeld = false; canvas.style.cursor = 'default'; }
+});
+
+/* ---------- panel: tabs and options ---------- */
+
+// Everything the ruleset renames or hides, in one pass. Called on boot and on a switch.
+const UNIT_PICKERS = ['unit-pick', 'unit-pick2'];
+
+function setUnitPref(pref) {
+  unitPref = UNITS[pref] ? pref : '';
+  localStorage.setItem(UNIT_KEY, unitPref);
+  applyGameToPanel();
+  syncTemplateNote(); syncForm(); showMoveBar(); draw();
+}
+
+function applyGameToPanel() {
+  const v = words();
+  $('game-pick').value = GAME.id;
+  // Both unit pickers name the game's own unit, so "follow the game" is never a mystery.
+  for (const id of UNIT_PICKERS) {
+    $(id).innerHTML = '';
+    for (const [value, text] of [['', `Follow the game (${GAME.unit.long})`],
+                                 ['cm', 'Centimetres'], ['in', 'Inches']]) {
+      const o = document.createElement('option');
+      o.value = value; o.textContent = text;
+      $(id).appendChild(o);
+    }
+    $(id).value = unitPref;
+  }
+  const carries = [
+    `${GAME.boards.length} table sizes`,
+    `${SIZES.length} base sizes`,
+    hasActions() ? `${GAME.actions.length} actions` : 'no actions',
+    hasCounter() ? GAME.counters.name.toLowerCase() : 'no group counter',
+    hasTemplates() ? `${TEMPLATES.length} templates` : 'no templates',
+  ];
+  const shown = unitPref && UNITS[unitPref] !== GAME.unit
+    ? `, shown in ${unit().long}` : '';
+  $('game-note').textContent = `Measured in ${GAME.unit.long}${shown}. ` +
+    `Carries ${carries.join(', ')}. Switching keeps every piece on the table.`;
+  $('tmpl-head').hidden = !hasTemplates();
+  $('tmpl-body').hidden = !hasTemplates();
+  $('tmpl-bp-wrap').hidden = !hasBarrage();
+  $('action-wrap').hidden = !hasActions();
+  $('counter-wrap').hidden = !hasCounter();
+  $('counter-label').textContent = hasCounter() ? GAME.counters.name : '';
+  $('form-head').textContent = v.group;
+  $('app-title').textContent = `Tabletop Sandbox — ${GAME.name}`;
+  $('help-group').textContent = v.group.toLowerCase();
+  $('fmake').textContent = 'Group';
+  $('fbreak').textContent = `Ungroup these ${v.models}`;
+  $('fname').placeholder = `${v.group} name`;
+  $('del').textContent = `Delete ${v.models}`;
+  $('add-head').textContent = `Add one ${v.model.toLowerCase()}`;
+  $('isize-label').textContent = `Default ${v.model.toLowerCase()} size`;
+  $('import-hint').textContent = GAME.listFormat === 'w40k'
+    ? 'Paste the SHORT export from the Warhammer 40,000 app. One unit per line, with its ' +
+      'model count and points. Base sizes are not in the list, so set them once and save a profile.'
+    : 'Paste the text list from the army chooser. The share URL cannot be read, it holds only ' +
+      'numeric ids.';
+  $('army').placeholder = GAME.listFormat === 'w40k'
+    ? 'Xenos - Orks - Dread Mob, More Dakka!\n\nBoss Snikrot (75pts)\n10x Boyz (75pts)\n6x Killa Kans (240pts)'
+    : 'MEKBOY GUNZMOB [195]\n5 Big Gunz, 2 Flakwagon';
+  for (const key of ['speed', 'dc']) {
+    const st = statOf(key);
+    const wrap = $(`${key}-wrap`);
+    wrap.hidden = !st;
+    if (st) $(`${key}-label`).textContent = st.unit ? `${st.label} (${GAME.unit.name})` : st.label;
+    if (st) { $(key).max = st.max; $(key).step = st.step; }
+  }
+  $('dmg-wrap').hidden = !statOf('dc');
+  $('dmg-label').textContent = woundLabel();
+  $('noform-hint').textContent =
+    `Stands from an imported list are grouped already. Anything you add by hand is not.`
+      .replace('Stands', v.models[0].toUpperCase() + v.models.slice(1));
+
+  // Option lists that come from the ruleset.
+  for (const [id, list, text] of [
+    ['board', BOARDS, b => b.name],
+    ['preset', SIZES, b => b.name],
+    ['isize', SIZES, b => b.name],
+    ['size', SIZES, b => b.name],
+    ['tmpl-kind', TEMPLATES, t => t.name],
+  ]) {
+    $(id).innerHTML = '';
+    list.forEach((item, i) => {
+      const o = document.createElement('option');
+      o.value = id === 'tmpl-kind' ? item.kind : String(i);
+      o.textContent = text(item);
+      $(id).appendChild(o);
+    });
+  }
+  $('size').insertAdjacentHTML('beforeend', '<option value="custom">Custom / mixed</option>');
+  $('action').innerHTML = '';
+  ACTIONS.forEach(a => {
+    const o = document.createElement('option');
+    o.value = a.key;
+    o.textContent = a.mult === null ? a.name : `${a.name} — ${a.mult}x speed`;
+    $('action').appendChild(o);
+  });
+  fillTerrainLists();
+  $('isize').value = String(Math.min(1, SIZES.length - 1));
+  $('preset').value = String(Math.min(1, SIZES.length - 1));
+}
+
+// Switching ruleset keeps the pieces on the table: only the vocabulary, the option lists
+// and the unit change. A game a peer does not share would desync the table, so it syncs.
+function switchGame(id, fromRemote) {
+  if (!GAMES[id] || id === GAME.id) return;
+  useGame(id);
+  applyGameToPanel();
+  syncBoardForm(); syncTemplateNote(); syncForm();
+  if (!fromRemote) commit(); else draw();
+}
+
+function showTab(name) {
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === name);
+  if (name === 'link') { unread = 0; $('tabs').querySelector('[data-tab=link]').textContent = '2 Link'; }
+  for (const s of document.querySelectorAll('section[data-panel]')) {
+    s.classList.toggle('on', s.dataset.panel === name);
+  }
+}
+for (const b of $('tabs').children) b.addEventListener('click', () => showTab(b.dataset.tab));
+
+Object.values(GAMES).forEach(g => {
+  const o = document.createElement('option');
+  o.value = g.id; o.textContent = g.name;
+  $('game-pick').appendChild(o);
+});
+$('game-pick').addEventListener('change', () => switchGame($('game-pick').value));
+for (const id of UNIT_PICKERS) {
+  $(id).addEventListener('change', () => setUnitPref($(id).value));
+}
+
+/* ---------- panel: board ---------- */
+
+function syncBoardForm() {
+  $('bw').value = board.w;
+  $('bh').value = board.h;
+  const i = BOARDS.findIndex(b => b.w === board.w && b.h === board.h);
+  $('board').value = String(i === -1 ? BOARDS.length - 1 : i);
+  $('texture').value = board.texture || 'dust';
+  $('showgrid').checked = board.grid !== false;
+  $('tlock').checked = !!board.lockTerrain;
+}
+
+$('board').addEventListener('change', () => {
+  const b = BOARDS[+$('board').value];
+  if (!b.w) return;                        // Custom keeps whatever is in the mm fields
+  board.w = b.w; board.h = b.h;
+  syncBoardForm(); fitBoard(); commit();
+});
+for (const [id, key] of [['bw', 'w'], ['bh', 'h']]) {
+  // Clamp on change only, so a half-typed number is not rewritten mid-keystroke.
+  $(id).addEventListener('input', () => {
+    const v = +$(id).value;
+    if (v >= 100 && v <= 4000) { board[key] = v; commit(); }
+  });
+  $(id).addEventListener('change', () => {
+    board[key] = Math.max(100, Math.min(4000, +$(id).value || board[key]));
+    syncBoardForm(); commit();
+  });
+}
+$('fit').addEventListener('click', () => { fitBoard(); commit(); });
+
+/* ---------- panel: surface and terrain ---------- */
+
+// Two different lists: what you can add (a footprint), and what a placed piece looks like.
+function fillTerrainLists() {
+  $('tkind').innerHTML = '';
+  TERRAIN.forEach((t, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = `${t.name} — ${t.w} x ${t.h} mm`;
+    $('tkind').appendChild(o);
+  });
+  $('tkind2').innerHTML = '';
+  TERRAIN_KINDS.forEach(kind => {
+    const o = document.createElement('option');
+    o.value = kind; o.textContent = TERRAIN_LABEL[kind] || kind;
+    $('tkind2').appendChild(o);
+  });
+}
+
+$('texture').addEventListener('change', () => { board.texture = $('texture').value; commit(); });
+$('reseed').addEventListener('click', () => {
+  // Step the seed instead of randomising, so the surface stays reproducible.
+  board.seed = ((board.seed || 1) * 1103515245 + 12345) >>> 8;
+  commit();
+});
+$('showgrid').addEventListener('change', () => { board.grid = $('showgrid').checked; commit(); });
+$('tlock').addEventListener('change', () => {
+  board.lockTerrain = $('tlock').checked;
+  if (board.lockTerrain) {
+    for (const b of bases) if (isTerrain(b)) sel.delete(b.id);
+    syncForm();
+  }
+  commit();
+});
+
+$('tadd').addEventListener('click', () => {
+  const t = TERRAIN[+$('tkind').value] || TERRAIN[0];
+  const c = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+  const n = terrainPieces().length;
+  const b = makeBase({ terrain: t.kind, w: t.w, h: t.h, owner: 'table',
+                       x: Math.round(c.x + (n % 4) * 40 - 60), y: Math.round(c.y + (n % 3) * 40 - 40) });
+  bases.unshift(b);                     // terrain lives at the bottom of the stack
+  board.lockTerrain = false;
+  $('tlock').checked = false;
+  setSel([b.id]);
+  syncSetups(); commit();
+});
+
+$('tclear').addEventListener('click', () => {
+  const n = terrainPieces().length;
+  if (!n || !confirm(`Remove all ${n} terrain pieces?`)) return;
+  bases = bases.filter(b => !isTerrain(b));
+  sel.clear();
+  syncForm(); syncSetups(); commit();
+});
+
+$('tkind2').addEventListener('change', () => {
+  applyAll(b => { if (isTerrain(b)) b.terrain = $('tkind2').value; });
+});
+
+function syncSetups(keepName) {
+  const list = readSetups();
+  const wanted = keepName ?? $('tslist').value;
+  $('tslist').innerHTML = '';
+  list.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.name; o.textContent = `${p.name} — ${p.pieces.length} pieces`;
+    $('tslist').appendChild(o);
+  });
+  if (!list.length) $('tslist').insertAdjacentHTML('beforeend', '<option value="">No setups saved</option>');
+  else if (list.some(p => p.name === wanted)) $('tslist').value = wanted;
+  const n = terrainPieces().length;
+  $('tsinfo').textContent = n ? `Current table: ${n} terrain piece(s).` : 'No terrain on the table yet.';
+}
+
+$('tssave').addEventListener('click', () => {
+  if (!bases.some(isTerrain)) { alert('Place some terrain first.'); return; }
+  const name = ($('tsname').value || 'Table').trim();
+  const list = readSetups();
+  const at = list.findIndex(p => p.name === name);
+  if (at !== -1 && !confirm(`Overwrite the setup "${name}"?`)) return;
+  if (at === -1) list.push(makeTerrainSetup(name)); else list[at] = makeTerrainSetup(name);
+  writeSetups(list);
+  syncSetups(name);
+});
+
+$('tsload').addEventListener('click', () => {
+  const p = readSetups().find(x => x.name === $('tslist').value);
+  if (!p) { alert('Select a saved setup first.'); return; }
+  try {
+    const n = applyTerrainSetup(p);
+    $('tsname').value = p.name;
+    syncSetups(p.name);
+    alert(`Loaded "${p.name}": ${n} terrain pieces. Both armies stayed put.`);
+  } catch (err) {
+    alert('Could not load that setup: ' + err.message);
+  }
+});
+
+$('tsdel').addEventListener('click', () => {
+  const name = $('tslist').value;
+  if (!name || !confirm(`Delete the setup "${name}"?`)) return;
+  writeSetups(readSetups().filter(p => p.name !== name));
+  syncSetups();
+});
+
+$('tsexport').addEventListener('click', () => {
+  const p = readSetups().find(x => x.name === $('tslist').value);
+  if (!p) { alert('Select a saved setup first.'); return; }
+  download(p, `${slug(p.name)}.netea-terrain.json`);
+});
+
+$('newgame').addEventListener('click', () => {
+  if (stands().length && !confirm('Start a new game? Every stand goes off the table.')) return;
+  bases = bases.filter(isTerrain);              // the table you laid out stays
+  measures = [];
+  listText = ''; listTitle = '';
+  groups = {}; sel.clear(); pending = null;
+  showMoveBar(); syncForm(); syncProfiles(); commit();
+});
+
+/* ---------- panel: formation ---------- */
+
+function syncFormationBox() {
+  const tag = selGroup();
+  const picked = selBases().filter(isStand);
+  const spread = new Set(picked.map(b => b.gkey).filter(Boolean)).size > 1;
+  $('form-box').hidden = !tag;
+  // Stands added by hand belong to no formation, so actions and blast markers have nothing
+  // to attach to. Offer to group them instead of showing an empty panel.
+  $('noform-box').hidden = !!tag || !picked.some(movable);
+  if (!tag) {
+    const v = words();
+    $('noform-note').textContent = spread
+      ? `The selection covers several ${v.groups}. Select one to work on it.`
+      : `These ${v.models} are in no ${v.group.toLowerCase()} yet.`;
+    return;
+  }
+  const g = groupState(tag);
+  const units = groupSize(tag);
+  $('form-name').textContent = groupLabel(tag);
+  $('action').value = g.action;
+  $('action-note').textContent = actionOf(g.action).note;
+  $('bm-count').textContent = g.bm;
+  const broken = g.bm >= units;
+  const v = words();
+  const cname = hasCounter() ? GAME.counters.name.toLowerCase() : 'markers';
+  $('bm-state').textContent = `${units} ${v.models}. ` + (!hasCounter() ? '' :
+    (broken ? `Broken: ${cname} equal or beat the ${v.model.toLowerCase()} count.`
+            : `Broken at ${units}.`));
+  $('bm-state').className = broken ? 'muted warn' : 'muted';
+}
+
+$('action').addEventListener('change', () => {
+  const tag = selGroup();
+  if (!tag) return;
+  groupState(tag).action = $('action').value;
+  syncFormationBox(); commit();
+});
+// An edit to the other player's formation goes to them as a request. They own the value,
+// they apply it, and their next state message brings it back. Nothing is guessed locally,
+// so the number you see is never a value that is about to be undone.
+function bumpBm(delta, set) {
+  const key = selGroup();
+  if (!key) return;
+  if (!ownsGroup(key)) {
+    send({ t: 'bm', gkey: key, delta, set });
+    return;
+  }
+  const g = groupState(key);
+  g.bm = set !== undefined ? set : Math.max(0, Math.min(99, g.bm + delta));
+  syncFormationBox(); commit();
+}
+$('fmake').addEventListener('click', () => {
+  const picked = selBases().filter(b => isStand(b) && movable(b));
+  if (!picked.length) return;
+  const count = new Set(bases.filter(b => b.gkey).map(b => b.gkey)).size + 1;
+  const name = ($('fname').value || `Formation ${count}`).trim();
+  const gkey = `${clientId}#f${nextId++}`;
+  for (const b of picked) {
+    b.gkey = gkey;
+    b.group = name;
+    if (!b.desc) b.desc = name;
+  }
+  groups[gkey] = { action: '', bm: 0 };
+  $('fname').value = '';
+  syncForm(); commit();
+});
+
+$('fbreak').addEventListener('click', () => {
+  const key = selGroup();
+  if (!key || !ownsGroup(key)) return;
+  for (const b of bases) {
+    if (b.gkey === key) { b.gkey = ''; b.group = ''; }
+  }
+  delete groups[key];
+  syncForm(); commit();
+});
+
+$('bm-up').addEventListener('click', () => bumpBm(1));
+$('bm-down').addEventListener('click', () => bumpBm(-1));
+$('bm-clear').addEventListener('click', () => bumpBm(0, 0));
+
+/* ---------- panel: measuring ---------- */
+
+function setTool(next) {
+  tool = next;
+  const on = tool === 'measure';
+  $('measure-tool').textContent = `Measure: ${on ? 'on' : 'off'}`;
+  $('measure-tool').classList.toggle('primary', on);
+  canvas.style.cursor = on ? 'crosshair' : 'default';
+  if (on) { measuring = null; }
+  draw();
+}
+$('measure-tool').addEventListener('click', () => setTool(tool === 'measure' ? 'select' : 'measure'));
+$('measure-clear').addEventListener('click', () => {
+  const mine = measures.filter(m => m.owner === clientId).length;
+  if (!mine) return;
+  measures = measures.filter(m => m.owner !== clientId);
+  commit();
+});
+
+/* ---------- panel: area templates ---------- */
+
+function syncTemplateNote() {
+  if (!hasTemplates()) return;
+  const kind = $('tmpl-kind').value;
+  $('tmpl-bp').disabled = kind !== 'barrage' || !hasBarrage();
+  if (kind !== 'barrage' || !hasBarrage()) {
+    $('tmpl-note').textContent = `One ${showLen(templateOf(kind).d)} template.`;
+    return;
+  }
+  const bp = Math.max(1, Math.min(18, +$('tmpl-bp').value || 1));
+  const r = barrageRow(bp);
+  const templates = r.extra
+    ? `${r.extra + 1} templates (1 plus ${r.extra} extra)`
+    : '1 template';
+  $('tmpl-note').textContent =
+    `${bp} barrage point${bp === 1 ? '' : 's'}: ${templates}. Hits on AP ${r.ap}, AT ${r.at}` +
+    (r.bm ? `, plus ${r.bm} extra blast marker${r.bm === 1 ? '' : 's'}.` : '.');
+}
+$('tmpl-kind').addEventListener('change', syncTemplateNote);
+$('tmpl-bp').addEventListener('input', syncTemplateNote);
+
+// Extra templates are laid out touching the first one and never overlapping, which is what
+// the rules demand. Thirds of a circle keep every pair at least a diameter apart.
+const EXTRA_ANGLES = [0, 180, 90];
+
+$('tmpl-place').addEventListener('click', () => {
+  const t = templateOf($('tmpl-kind').value);
+  const bp = Math.max(1, Math.min(18, +$('tmpl-bp').value || 1));
+  const extra = t.kind === 'barrage' && hasBarrage() ? barrageRow(bp).extra : 0;
+  const c = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+  const made = [];
+  for (let i = 0; i <= extra; i++) {
+    const a = i === 0 ? 0 : EXTRA_ANGLES[(i - 1) % EXTRA_ANGLES.length] * Math.PI / 180;
+    const dist = i === 0 ? 0 : t.d;               // centres one diameter apart, so they touch
+    made.push(makeBase({
+      template: t.kind, shape: 'round', w: t.d, h: t.d,
+      x: Math.round(c.x + Math.cos(a) * dist), y: Math.round(c.y + Math.sin(a) * dist),
+    }));
+  }
+  bases.push(...made);
+  setSel(made.map(b => b.id));
+  syncTemplateNote(); commit();
+});
+
+$('tmpl-clear').addEventListener('click', () => {
+  const doomed = bases.filter(b => b.template && movable(b));
+  if (!doomed.length) return;
+  if (doomed.length > 2 && !confirm(`Remove ${doomed.length} templates?`)) return;
+  const gone = new Set(doomed.map(b => b.id));
+  bases = bases.filter(b => !gone.has(b.id));
+  sel.clear();
+  syncForm(); commit();
+});
+
+/* ---------- panel: stands ---------- */
+
+const OWNER_LOCKED = ['size', 'w', 'h', 'rot', 'shape', 'speed', 'dc', 'color',
+                      'label', 'desc', 'del', 'action'];
+
+function syncOwnership(picked) {
+  const theirs = picked.some(foreign);
+  for (const id of OWNER_LOCKED) $(id).disabled = theirs;
+  $('own-note').hidden = !theirs;
+  if (theirs) {
+    $('own-note').textContent = `These stands belong to ${peerName}. Only they can move them. ` +
+      'You can still set blast markers and damage, and the change is sent to them.';
+  }
+}
+
+function syncForm() {
+  const picked = selBases(), b = lead();
+  syncOwnership(picked);
+  $('inspector').hidden = !b;                  // no selection, no panel in the way
+  $('sel-empty').hidden = !!b;
+  $('sel-form').hidden = !b;
+  syncFormationBox();
+  if (!b) return;
+
+  const mixed = k => picked.some(x => x[k] !== b[k]);
+  const allTerrain = picked.every(x => x.terrain);
+  const allTemplate = picked.every(x => x.template);
+  $('terrain-box').hidden = !allTerrain;
+  $('unit-only').hidden = allTerrain || allTemplate;
+  if (allTerrain) $('tkind2').value = b.terrain;
+  const noun = allTerrain ? 'terrain piece'
+             : allTemplate ? 'template'
+             : words().model.toLowerCase();
+  $('sel-head').textContent = 'Properties';
+  $('insp-title').textContent = picked.length > 1 ? `${picked.length} ${noun}s` : noun;
+  $('noform-head').textContent = words().group;
+  $('single-only').hidden = picked.length > 1;
+  $('label').value = b.label;
+  $('desc').value = b.desc;
+  $('color').value = b.color;
+  $('w').value = mixed('w') ? '' : b.w;
+  $('h').value = mixed('h') ? '' : b.h;
+  $('rot').value = mixed('rot') ? '' : Math.round(b.rot);
+  $('shape').value = b.shape;
+  $('speed').value = mixed('speed') ? '' : b.speed;
+  $('dc').value = mixed('dc') ? '' : b.dc;
+  $('dmg-count').textContent = mixed('dmg') ? '—'
+    : (b.dc > 0 ? healthText(b) : String(b.dmg));
+  const si = SIZES.findIndex(s => s.w === b.w && s.h === b.h);
+  $('size').value = (si === -1 || mixed('w') || mixed('h')) ? 'custom' : String(si);
+}
+
+// Every stand edit applies to the whole selection, and only to what you command.
+function applyAll(fn) {
+  selBases().filter(movable).forEach(fn);
+  syncForm(); commit();
+}
+const nudgeSel = (dx, dy) => applyAll(b => { b.x += dx; b.y += dy; });
+const rotateSel = deg => applyAll(b => b.rot = (b.rot + deg + 360) % 360);
+function bind(id, apply) {
+  $(id).addEventListener('input', () => { if (sel.size) applyAll(b => apply(b, $(id).value)); });
+}
+bind('color', (b, v) => b.color = v);
+bind('shape', (b, v) => b.shape = v);
+bind('rot', (b, v) => b.rot = ((+v || 0) % 360 + 360) % 360);
+bind('w', (b, v) => { if (+v >= 1 && +v <= 300) b.w = +v; });
+bind('h', (b, v) => { if (+v >= 1 && +v <= 300) b.h = +v; });
+bind('speed', (b, v) => { if (+v >= 0 && +v <= 200) b.speed = +v; });
+bind('dc', (b, v) => { if (+v >= 0 && +v <= 30) b.dc = +v; });
+// Label and description stay single stand edits; the form hides them for a multi-selection.
+$('label').addEventListener('input', () => { const b = lead(); if (b) { b.label = $('label').value; commit(); } });
+$('desc').addEventListener('input', () => { const b = lead(); if (b) { b.desc = $('desc').value; commit(); } });
+
+function bumpDmg(d) {
+  const picked = selBases();
+  const theirs = picked.filter(foreign);
+  if (theirs.length) send({ t: 'dmg', ids: theirs.map(b => b.id), delta: d });
+  if (picked.some(movable)) applyAll(b => b.dmg = Math.max(0, Math.min(b.dc || 99, b.dmg + d)));
+}
+$('dmg-up').addEventListener('click', () => bumpDmg(1));
+$('dmg-down').addEventListener('click', () => bumpDmg(-1));
+
+$('size').addEventListener('change', () => {
+  const v = $('size').value;
+  if (v === 'custom') return;
+  const s = SIZES[+v];
+  applyAll(b => { b.w = s.w; b.h = s.h; });
+});
+
+function deleteSel() {
+  const doomed = selBases().filter(movable);
+  if (!doomed.length) return;
+  // There is no undo for a delete, so anything past a couple of pieces asks first.
+  if (doomed.length > 2 && !confirm(`Delete ${doomed.length} pieces? This cannot be undone.`)) return;
+  const gone = new Set(doomed.map(b => b.id));
+  bases = bases.filter(b => !gone.has(b.id));
+  sel.clear();
+  pending = null;
+  showMoveBar();
+  syncForm();
+}
+function cloneSel() {
+  const copies = selBases().filter(movable)
+    .map(b => makeBase({ ...b, id: newId(), owner: clientId, x: b.x + 20, y: b.y + 20 }));
+  bases.push(...copies);
+  setSel(copies.map(c => c.id));
+}
+$('del').addEventListener('click', () => { deleteSel(); commit(); });
+$('dup').addEventListener('click', () => { cloneSel(); commit(); });
+
+$('add').addEventListener('click', () => {
+  const c = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+  const n = bases.length;   // fan new bases out so they do not land on each other
+  addBase(SIZES[+$('preset').value], Math.round(c.x + (n % 5) * 30 - 60), Math.round(c.y + Math.floor(n / 5) * 30 - 30));
+  commit();
+});
+
+/* ---------- panel: import ---------- */
+
+$('doimport').addEventListener('click', () => {
+  const text = $('army').value.trim();
+  if (!text) { alert('Paste an army list first.'); return; }
+  try {
+    const r = importArmy(text, SIZES[+$('isize').value], $('ireplace').checked);
+    fitBoard(); commit();
+    if (!$('pname').value) $('pname').value = listTitle;
+    syncProfiles();
+    // Show the per formation counts: a war engine line lists weapons, not stands,
+    // so the user can see where to delete extra bases.
+    const v = words();
+    const mismatch = r.format !== GAME.listFormat
+      ? `\n\nThat list looks like ${GAMES[r.format] ? GAMES[r.format].name : r.format}. ` +
+        `Switch the game in the Table tab to get its units, bases and measurements.`
+      : '';
+    const warEngine = r.format === 'netea'
+      ? '\n\nCheck any war engine formation: its list line holds weapons, not stands.' : '';
+    alert(`Imported ${r.stands} ${v.models} in ${r.formations} ${v.groups}.` +
+      (r.name ? `\n${r.name}` : '') + (r.force ? `\n${r.force}` : '') +
+      '\n\n' + r.breakdown.join('\n') + warEngine + mismatch);
+  } catch (err) {
+    alert('Could not read that list: ' + err.message);
+  }
+});
+
+/* ---------- panel: profiles ---------- */
+
+function syncProfiles(keepName) {
+  const list = readProfiles();
+  const wanted = keepName ?? $('plist').value;
+  $('plist').innerHTML = '';
+  list.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.name; o.textContent = p.name;
+    $('plist').appendChild(o);
+  });
+  if (!list.length) {
+    $('plist').insertAdjacentHTML('beforeend', '<option value="">No profiles saved</option>');
+  } else if (list.some(p => p.name === wanted)) {
+    $('plist').value = wanted;
+  }
+  const n = Object.keys(modelSpecs()).length;
+  $('pinfo').textContent = listText
+    ? `Current table: ${n} model type(s) on record.`
+    : 'Current table came from no army list, so a profile would hold no list.';
+}
+
+$('psave').addEventListener('click', () => {
+  if (!listText) { alert('Import an army list first. A profile stores the list plus its base sizes.'); return; }
+  const name = ($('pname').value || listTitle || 'Army').trim();
+  const list = readProfiles();
+  const at = list.findIndex(p => p.name === name);
+  if (at !== -1 && !confirm(`Overwrite the profile "${name}"?`)) return;
+  if (at === -1) list.push(makeProfile(name)); else list[at] = makeProfile(name);
+  writeProfiles(list);
+  syncProfiles(name);
+});
+
+$('pload').addEventListener('click', () => {
+  const p = readProfiles().find(x => x.name === $('plist').value);
+  if (!p) { alert('Select a saved profile first.'); return; }
+  try {
+    const r = applyProfile(p);
+    $('pname').value = p.name;
+    syncProfiles(p.name);
+    alert(`Loaded "${p.name}": ${r.stands} stands in ${r.formations} formations.`);
+  } catch (err) {
+    alert('Could not load that profile: ' + err.message);
+  }
+});
+
+$('pdel').addEventListener('click', () => {
+  const name = $('plist').value;
+  if (!name || !confirm(`Delete the profile "${name}"?`)) return;
+  writeProfiles(readProfiles().filter(p => p.name !== name));
+  syncProfiles();
+});
+
+function download(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'army';
+
+$('pexport').addEventListener('click', () => {
+  const p = readProfiles().find(x => x.name === $('plist').value);
+  if (!p) { alert('Select a saved profile first.'); return; }
+  download(p, `${slug(p.name)}.netea-army.json`);
+});
+
+/* ---------- panel: table files ---------- */
+
+$('save').addEventListener('click', () =>
+  download(snapshot(), `${slug(listTitle)}.netea-table.json`));
+
+$('load').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    // Accept either file we write: an exact table, or an army profile to rebuild from.
+    if (data.format === TERRAIN_FORMAT) {
+      const n = applyTerrainSetup(data);
+      const list = readSetups();
+      if (data.name && !list.some(p => p.name === data.name)) { list.push(data); writeSetups(list); }
+      syncSetups(data.name);
+      alert(`Loaded terrain setup "${data.name || 'unnamed'}": ${n} pieces.`);
+    } else if (data.format === PROFILE_FORMAT) {
+      const r = applyProfile(data);
+      const list = readProfiles();
+      if (!list.some(p => p.name === data.name)) { list.push(data); writeProfiles(list); }
+      syncProfiles(data.name);
+      alert(`Loaded profile "${data.name}": ${r.stands} stands in ${r.formations} formations.`);
+    } else {
+      adopt(data);
+      sel.clear();
+      showMoveBar(); syncForm(); syncBoardForm(); syncProfiles(); commit();
+    }
+  } catch (err) {
+    alert('Could not read that file: ' + err.message);
+  }
+  $('file').value = '';
+});
+
+/* ---------- two player link, peer to peer ---------- */
+
+// No signalling server: the two peers swap one code each by hand. After that the data
+// channel carries the whole table on every settled change, plus chat.
+const NAME_KEY = 'netea-sandbox-name';
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+let pc = null, chan = null, applyingRemote = false, sendTimer = null, unread = 0;
+let peerName = 'Opponent';
+let netRole = '';        // 'host' or 'guest'; only the host seeds the table on connect
+let seeded = false;      // the joiner answers the seed with its own army exactly once
+
+const netStatus = t => { $('net-status').textContent = t; };
+
+function setRole(role) {
+  netRole = role;
+  $('deploy-hint').textContent = role === 'guest'
+    ? 'You joined, so your army deploys in the bottom right corner.'
+    : 'You created the session, so your army deploys in the top left corner.';
+}
+
+function chatLine(kind, who, text) {
+  const d = document.createElement('div');
+  d.className = kind;
+  d.innerHTML = kind === 'sys' ? '' : `<b></b> `;
+  if (kind !== 'sys') d.querySelector('b').textContent = who + ':';
+  d.appendChild(document.createTextNode(text));
+  $('chat-log').appendChild(d);
+  $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  if (kind === 'them') bumpUnread();
+}
+
+// Something arrived while another tab was open, so mark the tab.
+function bumpUnread() {
+  const tab = $('tabs').querySelector('[data-tab=link]');
+  if (tab.classList.contains('on')) return;
+  unread++;
+  tab.textContent = `2 Link · ${unread}`;
+}
+
+// The dice log is its own record: who rolled, what came up, and what it counted for.
+function diceLine(name, n, target, dice, remote) {
+  const d = document.createElement('div');
+  d.className = remote ? 'them' : 'me';
+  const who = document.createElement('b');
+  who.textContent = `${name} `;
+  d.appendChild(who);
+  d.appendChild(document.createTextNode(`${n}d6${target ? ` on ${target}+` : ''}: `));
+  for (const v of dice) {
+    const span = document.createElement('span');
+    span.className = target ? (v >= target ? 'hit' : 'miss') : 'sum';
+    span.textContent = v + ' ';
+    d.appendChild(span);
+  }
+  const hits = target ? dice.filter(v => v >= target).length : 0;
+  const tail = document.createElement('span');
+  tail.className = 'sum';
+  tail.textContent = target
+    ? `→ ${hits} hit${hits === 1 ? '' : 's'}`
+    : `→ total ${dice.reduce((a, b) => a + b, 0)}`;
+  d.appendChild(tail);
+  $('dice-log').appendChild(d);
+  $('dice-log').scrollTop = $('dice-log').scrollHeight;
+  if (remote) bumpUnread();
+}
+
+function rollDice(count) {
+  const n = Math.max(1, Math.min(30, count || +$('dice-n').value || 1));
+  const target = +$('dice-t').value || 0;
+  const dice = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
+  diceLine(myName(), n, target, dice, false);
+  send({ t: 'roll', name: myName(), n, target, dice });
+}
+
+const myName = () => ($('myname').value || 'Player').trim();
+
+function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(s);
+}
+const unb64 = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
+
+// Codes get deflated when the browser offers it, otherwise they stay plain base64.
+async function encodeCode(obj) {
+  const json = JSON.stringify(obj);
+  if (typeof CompressionStream === 'function') {
+    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'NETEA1:' + b64(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  return 'NETEA0:' + b64(new TextEncoder().encode(json));
+}
+async function decodeCode(text) {
+  const raw = text.trim().replace(/\s+/g, '');
+  const at = raw.indexOf(':');
+  if (at === -1) throw new Error('that does not look like a session code');
+  const tag = raw.slice(0, at), body = unb64(raw.slice(at + 1));
+  if (tag === 'NETEA1') {
+    const stream = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+  if (tag === 'NETEA0') return JSON.parse(new TextDecoder().decode(body));
+  throw new Error(`unknown code type ${tag}`);
+}
+
+// ICE candidates are folded into the description, so one code carries everything.
+function gathered(peer) {
+  if (peer.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(res => {
+    const done = setTimeout(res, 4000);          // do not hang on a slow network
+    peer.addEventListener('icegatheringstatechange', () => {
+      if (peer.iceGatheringState === 'complete') { clearTimeout(done); res(); }
+    });
+  });
+}
+
+function newPeer() {
+  const peer = new RTCPeerConnection({ iceServers: $('net-stun').checked ? STUN : [] });
+  peer.addEventListener('connectionstatechange', () => {
+    if (['failed', 'disconnected', 'closed'].includes(peer.connectionState)) {
+      netStatus(`Connection ${peer.connectionState}`);
+      $('net-live').hidden = true;
+    }
+  });
+  return peer;
+}
+
+function wireChannel(ch) {
+  chan = ch;
+  ch.addEventListener('open', () => {
+    netStatus('Connected');
+    $('net-host-box').hidden = true;
+    $('net-join-box').hidden = true;
+    $('net-start').hidden = true;
+    $('net-live').hidden = false;
+    chatLine('sys', '', 'Connected. Each of you moves your own army. Terrain is shared.');
+    syncForm();
+    send({ t: 'hello', name: myName() });
+    // Only one side may seed, otherwise both push at once and the fuller table loses.
+    // The host owns the table at connect time; the guest asks for it and adopts it.
+    if (netRole === 'guest') send({ t: 'need' });
+  });
+  ch.addEventListener('close', () => {
+    netStatus('Disconnected');
+    syncForm();
+    $('net-live').hidden = true;
+    $('net-start').hidden = false;
+    chatLine('sys', '', 'The link closed.');
+  });
+  ch.addEventListener('message', e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 'hello') {
+      peerName = m.name || 'Opponent';
+      netStatus(`Connected to ${peerName}`);
+      chatLine('sys', '', `${peerName} joined.`);
+    } else if (m.t === 'chat') {
+      chatLine('them', m.name || peerName, m.text);
+    } else if (m.t === 'bm') {
+      if (bases.some(b => b.gkey === m.gkey && mine(b))) {
+        const g = groupState(m.gkey);
+        g.bm = m.set !== undefined ? (+m.set || 0)
+                                   : Math.max(0, Math.min(99, g.bm + (+m.delta || 0)));
+        chatLine('sys', '', `${peerName} set blast markers on ${groupLabel(m.gkey)} to ${g.bm}.`);
+        syncForm(); commit();
+      }
+    } else if (m.t === 'dmg') {
+      const ids = new Set(Array.isArray(m.ids) ? m.ids : []);
+      const struck = bases.filter(b => ids.has(b.id) && mine(b));
+      for (const b of struck) b.dmg = Math.max(0, Math.min(b.dc || 99, b.dmg + (+m.delta || 0)));
+      if (struck.length) {
+        const d = +m.delta || 0;
+        chatLine('sys', '', `${peerName} put ${d > 0 ? '+' : ''}${d} damage on ${struck.length} of your stands.`);
+        syncForm(); commit();
+      }
+    } else if (m.t === 'roll') {
+      const dice = Array.isArray(m.dice) ? m.dice.filter(v => Number.isInteger(v) && v >= 1 && v <= 6) : [];
+      if (dice.length && dice.length <= 30) {
+        diceLine(m.name || peerName, dice.length, +m.target || 0, dice, true);
+      }
+    } else if (m.t === 'need') {
+      send({ t: 'state', s: snapshot() });
+      chatLine('sys', '', `Sent the table to ${peerName}.`);
+    } else if (m.t === 'state') {
+      applyRemoteState(m.s);
+      if (netRole === 'guest' && !seeded) { seeded = true; sendState(); }
+    }
+  });
+}
+
+function send(obj) {
+  if (chan && chan.readyState === 'open') chan.send(JSON.stringify(obj));
+}
+
+// The whole table travels on each change: last change wins, and no merge logic is needed.
+// Fine for a turn based game, where only one player acts at a time.
+//
+// The first change of a burst goes out at once, so sync never waits on a timer: a
+// background tab has its timers throttled hard. A burst then coalesces into one catch up
+// send. Because each message is the entire table and not a delta, a catch up that arrives
+// late, or never, is repaired by the next change.
+const SEND_GAP = 120;
+let lastSent = 0;
+function sendState() {
+  if (applyingRemote || !chan || chan.readyState !== 'open') return;
+  const now = performance.now();
+  if (now - lastSent >= SEND_GAP) {
+    lastSent = now;
+    send({ t: 'state', s: snapshot() });
+    return;
+  }
+  if (sendTimer) return;
+  sendTimer = setTimeout(() => {
+    sendTimer = null;
+    lastSent = performance.now();
+    if (!applyingRemote) send({ t: 'state', s: snapshot() });
+  }, SEND_GAP - (now - lastSent));
+}
+
+// Merge, never overwrite. You stay the authority on your own army: their message brings
+// their stands, the terrain and the table, and your own stands survive untouched. That is
+// what lets the joiner import a list without wiping the other player's army.
+function applyRemoteState(s) {
+  const keepCam = { ...cam };                     // never drag the other player's view
+  const keepSel = [...sel];
+  const keepSeq = nextId;                         // their counter must not lower ours
+  const keepList = listText, keepTitle = listTitle;
+  const myLines = measures.filter(m => m.owner === clientId);
+  const myStands = bases.filter(b => mine(b) && !b.terrain);
+  const myKeys = new Set(myStands.map(b => b.gkey).filter(Boolean));
+  const myGroups = {};
+  for (const k of myKeys) if (groups[k]) myGroups[k] = groups[k];
+
+  applyingRemote = true;
+  try {
+    adopt(s);
+    bases = bases.filter(b => !(mine(b) && !b.terrain)).concat(myStands);
+    for (const k of Object.keys(groups)) if (myKeys.has(k)) delete groups[k];
+    Object.assign(groups, myGroups);
+    measures = measures.filter(m => m.owner !== clientId).concat(myLines);
+    nextId = Math.max(keepSeq, nextId);
+    listText = keepList; listTitle = keepTitle;
+    Object.assign(cam, keepCam);
+    setSel(keepSel.filter(id => bases.some(b => b.id === id)));
+    syncBoardForm();
+    persist();
+    draw();
+  } finally {
+    applyingRemote = false;
+  }
+}
+
+$('net-host').addEventListener('click', async () => {
+  try {
+    netStatus('Building an invite code…');
+    $('net-start').hidden = true;
+    $('net-host-box').hidden = false;
+    setRole('host');
+    pc = newPeer();
+    wireChannel(pc.createDataChannel('netea'));
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    $('net-offer').value = await encodeCode({ role: 'offer', sdp: pc.localDescription });
+    netStatus('Invite code ready. Send it, then paste their reply.');
+  } catch (err) {
+    netStatus('Could not create a session: ' + err.message);
+  }
+});
+
+$('net-join').addEventListener('click', () => {
+  setRole('guest');
+  $('net-start').hidden = true;
+  $('net-join-box').hidden = false;
+  netStatus('Paste the invite code you were sent.');
+});
+
+$('net-make-answer').addEventListener('click', async () => {
+  try {
+    const data = await decodeCode($('net-offer-in').value);
+    if (data.role !== 'offer') throw new Error('that is a reply code, not an invite code');
+    netStatus('Building a reply code…');
+    setRole('guest');
+    pc = newPeer();
+    pc.addEventListener('datachannel', e => wireChannel(e.channel));
+    await pc.setRemoteDescription(data.sdp);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gathered(pc);
+    $('net-answer').value = await encodeCode({ role: 'answer', sdp: pc.localDescription });
+    netStatus('Reply code ready. Send it back and wait.');
+  } catch (err) {
+    netStatus('Could not read that invite code: ' + err.message);
+  }
+});
+
+$('net-accept').addEventListener('click', async () => {
+  try {
+    const data = await decodeCode($('net-answer-in').value);
+    if (data.role !== 'answer') throw new Error('that is an invite code, not a reply code');
+    await pc.setRemoteDescription(data.sdp);
+    netStatus('Reply accepted, opening the link…');
+  } catch (err) {
+    netStatus('Could not read that reply code: ' + err.message);
+  }
+});
+
+$('net-drop').addEventListener('click', () => {
+  if (chan) chan.close();
+  if (pc) pc.close();
+  chan = null; pc = null; seeded = false;
+  syncForm();                        // no link means nothing is locked any more
+  $('net-live').hidden = true;
+  $('net-host-box').hidden = true;
+  $('net-join-box').hidden = true;
+  $('net-start').hidden = false;
+  netStatus('Not connected');
+});
+
+$('net-push').addEventListener('click', () => { sendState(); chatLine('sys', '', 'Table pushed.'); });
+
+const copyTo = async (id, btn) => {
+  const text = $(id).value;
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch { $(id).select(); btn.textContent = 'Press Cmd-C'; }
+  setTimeout(() => { btn.textContent = btn.dataset.label; }, 1600);
+};
+for (const [btn, area] of [['net-copy-offer', 'net-offer'], ['net-copy-answer', 'net-answer']]) {
+  $(btn).dataset.label = $(btn).textContent;
+  $(btn).addEventListener('click', () => copyTo(area, $(btn)));
+}
+
+function sendChat() {
+  const text = $('chat-in').value.trim();
+  if (!text) return;
+  chatLine('me', myName(), text);
+  send({ t: 'chat', name: myName(), text });
+  $('chat-in').value = '';
+}
+$('dice-roll').addEventListener('click', () => rollDice());
+for (const b of document.querySelectorAll('.quick')) {
+  b.addEventListener('click', () => { $('dice-n').value = b.dataset.n; rollDice(+b.dataset.n); });
+}
+$('chat-send').addEventListener('click', sendChat);
+$('chat-in').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+$('myname').addEventListener('change', () => {
+  localStorage.setItem(NAME_KEY, myName());
+  send({ t: 'hello', name: myName() });
+});
+$('myname').value = localStorage.getItem(NAME_KEY) || '';
+
+/* ---------- draggable panels ---------- */
+
+// Both panels drag the same way, and each remembers where you left it.
+function makeDraggable(panelEl, gripEl, key) {
+  gripEl.addEventListener('pointerdown', e => {
+    if (e.target.tagName === 'BUTTON') return;        // the close button is not a handle
+    const r = panelEl.getBoundingClientRect();
+    const off = { x: e.clientX - r.left, y: e.clientY - r.top };
+    panelEl.classList.add('dragging');
+    gripEl.setPointerCapture(e.pointerId);
+
+    const move = ev => {
+      // Keep a grabbable strip on screen whichever way the panel is dragged.
+      const maxX = window.innerWidth - 40, maxY = window.innerHeight - 30;
+      panelEl.style.right = 'auto';
+      panelEl.style.left = Math.max(-panelEl.offsetWidth + 40, Math.min(maxX, ev.clientX - off.x)) + 'px';
+      panelEl.style.top = Math.max(0, Math.min(maxY, ev.clientY - off.y)) + 'px';
+    };
+    const up = () => {
+      panelEl.classList.remove('dragging');
+      localStorage.setItem(key, JSON.stringify({ left: panelEl.style.left, top: panelEl.style.top }));
+      gripEl.removeEventListener('pointermove', move);
+      gripEl.removeEventListener('pointerup', up);
+    };
+    gripEl.addEventListener('pointermove', move);
+    gripEl.addEventListener('pointerup', up);
+    e.preventDefault();
+  });
+
+  try {
+    const at = JSON.parse(localStorage.getItem(key) || 'null');
+    if (at && at.left) { panelEl.style.right = 'auto'; panelEl.style.left = at.left; panelEl.style.top = at.top; }
+  } catch { /* ignore a corrupt panel position */ }
+}
+makeDraggable($('panel'), $('grip'), PANEL_KEY);
+makeDraggable($('inspector'), $('grip2'), INSPECT_KEY);
+
+$('insp-close').addEventListener('click', () => { setSel([]); draw(); });
+
+/* ---------- boot ---------- */
+
+window.addEventListener('resize', resize);
+const fresh = !restore();
+if (fresh) {
+  addBase(SIZES[0], -60, 0).label = 'A';
+  addBase(SIZES[1], 0, 0).label = 'B';
+  addBase(SIZES[3], 70, 0).label = 'WE';
+  sel.clear();
+}
+unitPref = UNITS[localStorage.getItem(UNIT_KEY)] ? localStorage.getItem(UNIT_KEY) : '';
+applyGameToPanel();
+syncForm();
+syncBoardForm();
+syncProfiles();
+syncSetups();
+syncTemplateNote();
+if (listTitle) $('pname').value = listTitle;
+resize();
+if (fresh) fitBoard();
+draw();
+persist();
+</script>
+</body>
+</html>
