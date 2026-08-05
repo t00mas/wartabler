@@ -471,14 +471,14 @@ const NO_ACTION = { key: '', name: 'No action yet', mult: null, note: '' };
 
 const GAMES = {
   netea: {
-    id: 'netea', name: 'Epic — NetEA',
+    id: 'netea', name: 'Epic: NetEA',
     unit: CM,
     vocab: { group: 'Formation', model: 'Stand', groups: 'formations', models: 'stands' },
     boards: [                                   // 1 foot = 304.8 mm
-      { name: "6' x 4' — standard game", w: 1829, h: 1219 },
-      { name: "4' x 4' — small game",    w: 1219, h: 1219 },
-      { name: "8' x 4' — large game",    w: 2438, h: 1219 },
-      { name: "3' x 4' — half table",    w: 914,  h: 1219 },
+      { name: "6' x 4' (standard game)", w: 1829, h: 1219 },
+      { name: "4' x 4' (small game)",    w: 1219, h: 1219 },
+      { name: "8' x 4' (large game)",    w: 2438, h: 1219 },
+      { name: "3' x 4' (half table)",    w: 914,  h: 1219 },
     ],
     baseSizes: [
       { name: 'Infantry 20 x 5',  w: 20, h: 5 },
@@ -504,8 +504,8 @@ const GAMES = {
       { key: 'dc',    label: 'Damage cap.', max: 30, step: 1 },
     ],
     templates: [
-      { kind: 'barrage', name: 'Barrage — 7.4 cm', d: 74 },
-      { kind: 'orbital', name: 'Orbital bombardment — 12 cm', d: 120 },
+      { kind: 'barrage', name: 'Barrage (7.4 cm)', d: 74 },
+      { kind: 'orbital', name: 'Orbital bombardment (12 cm)', d: 120 },
     ],
     // The tournament pack barrage table. The column counts EXTRA templates, so "One" at
     // 4-5 barrage points puts two on the table. Hit rolls are AP against infantry and AT
@@ -563,7 +563,7 @@ const GAMES = {
   // Two neutral profiles for anything not described yet. They claim no rules, so nothing
   // in them can be wrong: a table, some base sizes, and all the shared tools.
   'sandbox-mm': {
-    id: 'sandbox-mm', name: 'Sandbox — centimetres',
+    id: 'sandbox-mm', name: 'Sandbox (centimetres)',
     unit: CM,
     vocab: { group: 'Unit', model: 'Base', groups: 'units', models: 'bases' },
     boards: [
@@ -582,12 +582,12 @@ const GAMES = {
     actions: [], counters: null,
     stats: [{ key: 'speed', label: 'Move', unit: true, max: 200, step: 1 },
             { key: 'dc', label: 'Wounds', max: 40, step: 1 }],
-    templates: [{ kind: 'barrage', name: 'Circle — 5 cm', d: 50 },
-                { kind: 'orbital', name: 'Circle — 10 cm', d: 100 }],
+    templates: [{ kind: 'barrage', name: 'Circle (5 cm)', d: 50 },
+                { kind: 'orbital', name: 'Circle (10 cm)', d: 100 }],
     barrage: null, listFormat: 'none',
   },
   'sandbox-inch': {
-    id: 'sandbox-inch', name: 'Sandbox — inches',
+    id: 'sandbox-inch', name: 'Sandbox (inches)',
     unit: INCH,
     vocab: { group: 'Unit', model: 'Model', groups: 'units', models: 'models' },
     boards: [
@@ -607,8 +607,8 @@ const GAMES = {
     actions: [], counters: null,
     stats: [{ key: 'speed', label: 'Move', unit: true, max: 60, step: 1 },
             { key: 'dc', label: 'Wounds', max: 40, step: 1 }],
-    templates: [{ kind: 'barrage', name: 'Circle — 3 in', d: 76 },
-                { kind: 'orbital', name: 'Circle — 5 in', d: 127 }],
+    templates: [{ kind: 'barrage', name: 'Circle (3 in)', d: 76 },
+                { kind: 'orbital', name: 'Circle (5 in)', d: 127 }],
     barrage: null, listFormat: 'none',
   },
 };
@@ -2135,7 +2135,7 @@ function applyGameToPanel() {
   $('counter-wrap').hidden = !hasCounter();
   $('counter-label').textContent = hasCounter() ? GAME.counters.name : '';
   $('form-head').textContent = v.group;
-  $('app-title').textContent = `Tabletop Sandbox — ${GAME.name}`;
+  $('app-title').textContent = `Tabletop Sandbox: ${GAME.name}`;
   $('help-group').textContent = v.group.toLowerCase();
   $('fmake').textContent = 'Group';
   $('fbreak').textContent = `Ungroup these ${v.models}`;
@@ -2180,7 +2180,7 @@ function applyGameToPanel() {
   ACTIONS.forEach(a => {
     const o = document.createElement('option');
     o.value = a.key;
-    o.textContent = a.mult === null ? a.name : `${a.name} — ${a.mult}x speed`;
+    o.textContent = a.mult === null ? a.name : `${a.name} (${a.mult}x speed)`;
     $('action').appendChild(o);
   });
   fillTerrainLists();
@@ -2255,7 +2255,7 @@ function fillTerrainLists() {
   TERRAIN.forEach((t, i) => {
     const o = document.createElement('option');
     o.value = String(i);
-    o.textContent = `${t.name} — ${t.w} x ${t.h} mm`;
+    o.textContent = `${t.name} (${t.w} x ${t.h} mm)`;
     $('tkind').appendChild(o);
   });
   $('tkind2').innerHTML = '';
@@ -2313,7 +2313,7 @@ function syncSetups(keepName) {
   $('tslist').innerHTML = '';
   list.forEach(p => {
     const o = document.createElement('option');
-    o.value = p.name; o.textContent = `${p.name} — ${p.pieces.length} pieces`;
+    o.value = p.name; o.textContent = `${p.name} (${p.pieces.length} pieces)`;
     $('tslist').appendChild(o);
   });
   if (!list.length) $('tslist').insertAdjacentHTML('beforeend', '<option value="">No setups saved</option>');
@@ -2570,7 +2570,7 @@ function syncForm() {
   $('shape').value = b.shape;
   $('speed').value = mixed('speed') ? '' : b.speed;
   $('dc').value = mixed('dc') ? '' : b.dc;
-  $('dmg-count').textContent = mixed('dmg') ? '—'
+  $('dmg-count').textContent = mixed('dmg') ? 'Mixed'
     : (b.dc > 0 ? healthText(b) : String(b.dmg));
   const si = SIZES.findIndex(s => s.w === b.w && s.h === b.h);
   $('size').value = (si === -1 || mixed('w') || mixed('h')) ? 'custom' : String(si);
