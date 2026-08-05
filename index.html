@@ -468,31 +468,10 @@ const TERRAIN_SETS = {
   ],
 };
 
-// The 11th-edition Event Companion's Take and Hold mirror, Layout A. This is the
-// hand-verified Wartabler setup, represented with native footprint shapes.
-const W40K_LAYOUTS = [{
-  id: 'th-th-a',
-  name: 'Take and Hold vs Take and Hold (Layout A)',
-  board: { w: 1524, h: 1117.6, texture: 'dust', seed: 9385249, grid: true },
-  pieces: [
-    { kind: 'zone', x: 480.4, y: 195.8, w: 101.6, h: 152.4, rot: 0 },
-    { kind: 'zone', x: 133.9, y: -296.2, w: 152.4, h: 101.6, rot: 0 },
-    { kind: 'zone', x: 21.3, y: -379.2, w: 50.8, h: 152.4, rot: 0 },
-    { kind: 'zone', x: 462.5, y: -106.7, w: 292.1, h: 177.8, rot: 0 },
-    { kind: 'zone', x: -291.5, y: -58.1, w: 50.8, h: 152.4, rot: 0 },
-    { kind: 'zone', x: -482.7, y: -195.6, w: 101.6, h: 152.4, rot: 0 },
-    { kind: 'zone', x: -375.2, y: 378.5, w: 63.5, h: 254, rot: 0 },
-    { kind: 'zone', x: -134.6, y: 296.9, w: 152.4, h: 101.6, rot: 0 },
-    { kind: 'zone', x: -22.1, y: 379.5, w: 50.8, h: 152.4, rot: 0 },
-    { kind: 'zone', x: -285.2, y: -360.9, w: 292.1, h: 177.8, rot: 0 },
-    { kind: 'zone', x: -463.8, y: 107.4, w: 292.1, h: 177.8, rot: 0 },
-    { kind: 'zone', x: 290.5, y: 58.3, w: 50.8, h: 152.4, rot: 0 },
-    { kind: 'zone-tri-m', x: -13.9, y: 0.9, w: 203.2, h: 292.1, rot: 0 },
-    { kind: 'zone-tri-m', x: -14.4, y: 0.1, w: 203.2, h: 292.1, rot: 180 },
-    { kind: 'zone', x: 371.9, y: -379.5, w: 63.5, h: 254, rot: 0 },
-    { kind: 'zone', x: 283.2, y: 360.9, w: 292.1, h: 177.8, rot: 0 },
-  ],
-}];
+// Layout catalogues are static JSON files so that adding a new layout is data entry,
+// not a JavaScript change. See layouts/40k-11e.json.
+const OFFICIAL_LAYOUTS = { w40k: [] };
+const layoutsForGame = () => OFFICIAL_LAYOUTS[GAME.id] || [];
 
 let TERRAIN = TERRAIN_SHARED;
 
@@ -2360,7 +2339,7 @@ function syncSetups(keepName) {
 }
 
 function syncOfficialLayouts() {
-  const available = GAME.id === 'w40k' ? W40K_LAYOUTS : [];
+  const available = layoutsForGame();
   $('official-layouts').hidden = !available.length;
   if (!available.length) return;
   const pick = $('official-layout');
@@ -2373,6 +2352,24 @@ function syncOfficialLayouts() {
     pick.appendChild(o);
   }
   if (available.some(layout => layout.id === selected)) pick.value = selected;
+}
+
+async function loadOfficialLayouts(game, url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (data.format !== 'wartabler/layouts' || data.version !== 1 || !Array.isArray(data.layouts)) {
+      throw new Error('unexpected layout catalogue format');
+    }
+    OFFICIAL_LAYOUTS[game] = data.layouts.filter(layout =>
+      typeof layout.id === 'string' && typeof layout.name === 'string' &&
+      layout.board && Array.isArray(layout.pieces));
+    syncOfficialLayouts();
+  } catch (err) {
+    // A local file opened directly in a browser cannot fetch JSON. The hosted site can.
+    console.warn(`Could not load ${game} layouts:`, err);
+  }
 }
 
 $('tssave').addEventListener('click', () => {
@@ -2400,7 +2397,7 @@ $('tsload').addEventListener('click', () => {
 });
 
 $('official-load').addEventListener('click', () => {
-  const layout = W40K_LAYOUTS.find(x => x.id === $('official-layout').value);
+  const layout = layoutsForGame().find(x => x.id === $('official-layout').value);
   if (!layout) return;
   try {
     const n = applyTerrainSetup(layout);
@@ -3236,6 +3233,7 @@ syncBoardForm();
 syncProfiles();
 syncSetups();
 syncTemplateNote();
+void loadOfficialLayouts('w40k', 'layouts/40k-11e.json');
 if (listTitle) $('pname').value = listTitle;
 resize();
 if (fresh) fitBoard();
