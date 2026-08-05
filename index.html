@@ -122,13 +122,9 @@
   <section data-panel="table" class="on">
     <div class="head">Game</div>
     <select id="game-pick"></select>
-    <p class="muted" id="game-note"></p>
     <label for="unit-pick">Measurements</label>
     <select id="unit-pick"></select>
-    <p class="muted">Only how lengths are shown. Datasheet numbers stay in the game's own
-      unit, and nothing on the table moves.</p>
     <div class="row"><button class="danger" id="newgame">New game</button></div>
-    <p class="muted">Clears every stand. Your terrain, board size and saved profiles stay.</p>
     <hr>
     <div class="head">Table size</div>
     <select id="board"></select>
@@ -156,13 +152,9 @@
       <button class="danger" id="tclear">Clear all</button>
     </div>
     <label class="check"><input type="checkbox" id="tlock"> Lock terrain against dragging</label>
-    <p class="muted">Terrain sits under the stands. Drag, rotate and resize it exactly like a
-      base, then lock it before you play. Select a piece and use the knob or Q and E to turn it.</p>
 
     <hr>
     <div class="head">Terrain setups</div>
-    <p class="muted">A setup holds every piece with its place, size and facing, plus the board
-      size and surface. Armies are not part of it.</p>
     <select id="tslist"></select>
     <div class="row" style="margin-top:6px">
       <button class="primary" id="tsload">Load</button>
@@ -193,11 +185,6 @@
         <button class="primary" id="net-host">Create session</button>
         <button id="net-join">Join session</button>
       </div>
-      <p class="muted">No server and no link. One of you creates a session, the other joins.
-        You swap two codes by any chat you already use. On connect you take the terrain and
-        the board of the player who created the session, and both armies stay. Each of you
-        then moves your own army only. Terrain stays shared, and blast markers and damage
-        on the other army are sent to its owner to apply.</p>
     </div>
 
     <div id="net-host-box" hidden>
@@ -253,19 +240,14 @@
       <button class="quick" data-n="3">3</button>
       <button class="quick" data-n="6">6</button>
     </div>
-    <p class="muted">Both players see the same roll. Each player rolls their own dice, so this
-      records the result, it does not police it.</p>
 
     <hr>
     <label class="check"><input type="checkbox" id="net-stun" checked>
       Use public STUN servers</label>
-    <p class="muted">STUN is only needed to find your public address when you are not on the
-      same network. It carries no game data. Turn it off to stay strictly on your LAN.</p>
   </section>
   <!-- 3. Getting an army onto the table -->
   <section data-panel="army">
     <div class="head">Import army list</div>
-    <p class="muted" id="import-hint"></p>
     <textarea id="army" style="min-height:80px"></textarea>
     <div class="muted" id="deploy-hint">You created the session, so your army deploys in the
       top left corner.</div>
@@ -276,8 +258,6 @@
 
     <hr>
     <div class="head">Load profile</div>
-    <p class="muted">A profile holds the list plus the base size, speed and damage capacity
-      you set for each model type. No positions.</p>
     <select id="plist"></select>
     <div class="row" style="margin-top:6px">
       <button class="primary" id="pload">Load</button>
@@ -291,8 +271,6 @@
 
     <hr>
     <div class="head">Load table</div>
-    <p class="muted">A table holds every stand exactly where it stands, with actions and
-      blast markers. Use it to resume a game.</p>
     <div class="row">
       <button id="save">Save table file</button>
       <button id="load">Load file</button>
@@ -308,9 +286,6 @@
     </div>
     <label for="unit-pick2">Show lengths in</label>
     <select id="unit-pick2"></select>
-    <p class="muted">Drag on the table to shoot a laser. It keeps the line, names the terrain it
-      crosses, and turns green when the way is clear. Tap a line to remove it. Your opponent
-      sees your lines.</p>
 
     <hr>
     <div class="head" id="tmpl-head">Area templates</div>
@@ -328,7 +303,6 @@
       </div>
     </div>
 
-    <p class="muted">Select anything on the table and its own panel appears on the right.</p>
     <div id="sel-empty" class="muted">Nothing selected. Click a stand, or double click for its
       whole formation.</div>
 
@@ -2169,17 +2143,6 @@ function applyGameToPanel() {
     }
     $(id).value = unitPref;
   }
-  const carries = [
-    `${GAME.boards.length} table sizes`,
-    `${SIZES.length} base sizes`,
-    hasActions() ? `${GAME.actions.length} actions` : 'no actions',
-    hasCounter() ? GAME.counters.name.toLowerCase() : 'no group counter',
-    hasTemplates() ? `${TEMPLATES.length} templates` : 'no templates',
-  ];
-  const shown = unitPref && UNITS[unitPref] !== GAME.unit
-    ? `, shown in ${unit().long}` : '';
-  $('game-note').textContent = `Measured in ${GAME.unit.long}${shown}. ` +
-    `Carries ${carries.join(', ')}. Switching keeps every piece on the table.`;
   $('tmpl-head').hidden = !hasTemplates();
   $('tmpl-body').hidden = !hasTemplates();
   $('tmpl-bp-wrap').hidden = !hasBarrage();
@@ -2195,11 +2158,6 @@ function applyGameToPanel() {
   $('del').textContent = `Delete ${v.models}`;
   $('add-head').textContent = `Add one ${v.model.toLowerCase()}`;
   $('isize-label').textContent = `Default ${v.model.toLowerCase()} size`;
-  $('import-hint').textContent = GAME.listFormat === 'w40k'
-    ? 'Paste the SHORT export from the Warhammer 40,000 app. One unit per line, with its ' +
-      'model count and points. Base sizes are not in the list, so set them once and save a profile.'
-    : 'Paste the text list from the army chooser. The share URL cannot be read, it holds only ' +
-      'numeric ids.';
   $('army').placeholder = GAME.listFormat === 'w40k'
     ? 'Xenos - Orks - Dread Mob, More Dakka!\n\nBoss Snikrot (75pts)\n10x Boyz (75pts)\n6x Killa Kans (240pts)'
     : 'MEKBOY GUNZMOB [195]\n5 Big Gunz, 2 Flakwagon';
