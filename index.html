@@ -469,11 +469,11 @@ const TERRAIN_SETS = {
 };
 
 // The 11th-edition Event Companion's Take and Hold mirror, Layout A. Coordinates are in
-// inches from the top-left of a 60 x 44 inch board, converted to Wartabler's centred mm
-// table space. The source terrain is represented here as native footprint shapes, not as
+// inches from the top-left of a 60 x 44 inch board. The source X axis is mirrored when
+// converted to Wartabler's centred mm table space. The source terrain is represented here as native footprint shapes, not as
 // copied reference artwork. Source: https://rapidingress.com/layout-reference/ththa
 const w40LayoutPiece = (kind, x, y, w, h, rot = 0) =>
-  ({ kind, x: IN(x - 30), y: IN(y - 22), w: IN(w), h: IN(h), rot });
+  ({ kind, x: IN(30 - x), y: IN(y - 22), w: IN(w), h: IN(h), rot });
 const W40K_LAYOUTS = [{
   id: 'th-th-a',
   name: 'Take and Hold vs Take and Hold (Layout A)',
@@ -482,7 +482,7 @@ const W40K_LAYOUTS = [{
     w40LayoutPiece('zone',       18.85, 36.21, 11.5,  7),
     w40LayoutPiece('zone',       15.36,  7.06,  2.5, 10),
     w40LayoutPiece('zone-tri',   29.05, 21.80,    8, 11.5),
-    w40LayoutPiece('zone-tri-m', 31.04, 22.20,    8, 11.5),
+    w40LayoutPiece('zone-tri-m', 31.04, 22.20,    8, 11.5, 180),
     w40LayoutPiece('zone',       18.68, 24.06,    2,  6),
     w40LayoutPiece('zone',       48.26, 26.23, 11.5,  7),
     w40LayoutPiece('zone',       41.23,  7.79, 11.5,  7),
