@@ -122,8 +122,6 @@
   <section data-panel="table" class="on">
     <div class="head">Game</div>
     <select id="game-pick"></select>
-    <label for="unit-pick">Measurements</label>
-    <select id="unit-pick"></select>
     <div class="row"><button class="danger" id="newgame">New game</button></div>
     <hr>
     <div class="head">Table size</div>
@@ -284,8 +282,7 @@
       <button id="measure-tool">Measure: off</button>
       <button class="danger" id="measure-clear">Clear my lines</button>
     </div>
-    <label for="unit-pick2">Show lengths in</label>
-    <select id="unit-pick2"></select>
+    <label class="check"><input type="checkbox" id="unit-toggle"> Measurements in inches</label>
 
     <hr>
     <div class="head" id="tmpl-head">Area templates</div>
@@ -2120,8 +2117,6 @@ window.addEventListener('keyup', e => {
 /* ---------- panel: tabs and options ---------- */
 
 // Everything the ruleset renames or hides, in one pass. Called on boot and on a switch.
-const UNIT_PICKERS = ['unit-pick', 'unit-pick2'];
-
 function setUnitPref(pref) {
   unitPref = UNITS[pref] ? pref : '';
   localStorage.setItem(UNIT_KEY, unitPref);
@@ -2132,17 +2127,7 @@ function setUnitPref(pref) {
 function applyGameToPanel() {
   const v = words();
   $('game-pick').value = GAME.id;
-  // Both unit pickers name the game's own unit, so "follow the game" is never a mystery.
-  for (const id of UNIT_PICKERS) {
-    $(id).innerHTML = '';
-    for (const [value, text] of [['', `Follow the game (${GAME.unit.long})`],
-                                 ['cm', 'Centimetres'], ['in', 'Inches']]) {
-      const o = document.createElement('option');
-      o.value = value; o.textContent = text;
-      $(id).appendChild(o);
-    }
-    $(id).value = unitPref;
-  }
+  $('unit-toggle').checked = unit().name === 'in';
   $('tmpl-head').hidden = !hasTemplates();
   $('tmpl-body').hidden = !hasTemplates();
   $('tmpl-bp-wrap').hidden = !hasBarrage();
@@ -2228,9 +2213,8 @@ Object.values(GAMES).forEach(g => {
   $('game-pick').appendChild(o);
 });
 $('game-pick').addEventListener('change', () => switchGame($('game-pick').value));
-for (const id of UNIT_PICKERS) {
-  $(id).addEventListener('change', () => setUnitPref($(id).value));
-}
+$('unit-toggle').addEventListener('change', () =>
+  setUnitPref($('unit-toggle').checked ? 'in' : 'cm'));
 
 /* ---------- panel: board ---------- */
 
