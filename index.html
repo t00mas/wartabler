@@ -15,7 +15,7 @@
   #c { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; cursor: default; }
 
   #panel { position: absolute; top: 12px; left: 12px; width: 252px; z-index: 3;
-    max-height: calc(100vh - 24px); overflow-y: auto;
+    max-height: calc(70vh - 24px); overflow-y: auto;
     background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
     backdrop-filter: blur(4px); }
   #panel h1 { font-size: 13px; margin: -4px -4px 8px; padding: 4px; cursor: grab;
@@ -26,7 +26,7 @@
   #panel.dragging h1 { cursor: grabbing; }
 
   #inspector { position: absolute; top: 12px; right: 12px; width: 244px; z-index: 3;
-    max-height: calc(100vh - 24px); overflow-y: auto;
+    max-height: calc(70vh - 24px); overflow-y: auto;
     background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
     backdrop-filter: blur(4px); }
   #inspector h1 { font-size: 13px; margin: -4px -4px 8px; padding: 4px; cursor: grab;
@@ -73,6 +73,18 @@
   .stepper button { width: 30px; flex: none; }
   .stepper span { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
   hr { border: 0; border-top: 1px solid #33383f; margin: 10px 0; }
+  /* A folded section keeps its heading readable and its controls out of the way. */
+  #panel details.sec { border-top: 1px solid #33383f; margin-top: 8px; padding-top: 6px; }
+  #panel section > details.sec:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  #panel details.sec > summary {
+    display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer;
+    margin: 2px 0; }
+  #panel details.sec > summary::-webkit-details-marker { display: none; }
+  #panel details.sec > summary::after { content: '+'; margin-left: auto; color: #6f7883;
+    font-size: 13px; line-height: 1; }
+  #panel details.sec[open] > summary::after { content: '\2013'; }
+  #panel details.sec > summary:hover { color: #cdd3da; }
+
   details summary { cursor: pointer; color: #9aa3ad; font-size: 11px;
     text-transform: uppercase; letter-spacing: .04em; }
 
@@ -2552,6 +2564,8 @@ function applyGameToPanel() {
   const v = words();
   $('game-pick').value = GAME.id;
   $('unit-toggle').checked = unit().name === 'in';
+  const tmplFold = $('tmpl-head').closest('details') || null;
+  if (tmplFold) tmplFold.hidden = !hasTemplates();
   $('tmpl-head').hidden = !hasTemplates();
   $('tmpl-body').hidden = !hasTemplates();
   $('tmpl-bp-wrap').hidden = !hasBarrage();
@@ -2627,6 +2641,63 @@ function switchGame(id, fromRemote) {
   applyGameToPanel();
   syncBoardForm(); syncTemplateNote(); syncForm();
   if (!fromRemote) commit(); else draw();
+}
+
+// Every panel heading becomes a fold, built from the existing markup so that no section has
+// to be written twice. A set up table then costs one line per section instead of a screen.
+const FOLD_KEY = 'wartabler-folds';
+const foldId = text => 'sec-' + text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function readFolds() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch { return {}; }
+}
+
+function foldPanel() {
+  const state = readFolds();
+  for (const section of document.querySelectorAll('#panel > section')) {
+    let current = null;
+    let first = true;
+    for (const el of [...section.children]) {
+      if (el.tagName === 'HR') { el.remove(); continue; }
+      const isHead = el.classList.contains('head');
+      const wraps = !isHead && el.firstElementChild && el.firstElementChild.classList.contains('head');
+      if (!isHead && !wraps) {
+        if (current) current.appendChild(el);      // belongs to the heading above it
+        continue;
+      }
+      const head = isHead ? el : el.firstElementChild;
+      const box = document.createElement('details');
+      box.className = 'sec';
+      // A wrapper that hides itself keeps its id, so the code that hides it still works.
+      box.id = (!isHead && el.id) || foldId(head.textContent);
+      if (!isHead && el.hidden) box.hidden = true;
+      const sum = document.createElement('summary');
+      sum.className = 'head';
+      // A heading may carry an id that other code writes to, so the id moves with it.
+      if (head.id) sum.id = head.id;
+      while (head.firstChild) sum.appendChild(head.firstChild);
+      box.appendChild(sum);
+      // Place the fold while the old node is still in the tree: it is the anchor.
+      section.insertBefore(box, el);
+      if (wraps) {
+        head.remove();
+        while (el.firstChild) box.appendChild(el.firstChild);
+      }
+      el.remove();
+      // The first section of a tab starts open, the rest start folded.
+      box.open = box.id in state ? !!state[box.id] : first;
+      box.addEventListener('toggle', () => {
+        const now = readFolds();
+        now[box.id] = box.open;
+        localStorage.setItem(FOLD_KEY, JSON.stringify(now));
+      });
+      current = box;
+      first = false;
+    }
+  }
 }
 
 function showTab(name) {
@@ -3659,6 +3730,7 @@ if (fresh) {
   sel.clear();
 }
 unitPref = UNITS[localStorage.getItem(UNIT_KEY)] ? localStorage.getItem(UNIT_KEY) : '';
+foldPanel();
 applyGameToPanel();
 syncForm();
 syncBoardForm();
