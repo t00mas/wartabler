@@ -110,24 +110,20 @@
 <canvas id="c"></canvas>
 
 <div id="panel">
-  <h1 id="grip"><span id="app-title">Wartabler.com</span> &#8942;&#8942;</h1>
+  <h1 id="grip">:: <span id="app-title">wartabler.com</span></h1>
   <nav id="tabs">
-    <button data-tab="table" class="on">1 Table</button>
-    <button data-tab="link">2 Link</button>
-    <button data-tab="army">3 Army</button>
-    <button data-tab="play">4 Play</button>
+    <button data-tab="table" class="on">Table</button>
+    <button data-tab="link">Link</button>
+    <button data-tab="army">Army</button>
+    <button data-tab="play">Play</button>
   </nav>
 
-
-
-
-  <!-- 1. The table: which game, how big, what is on it -->
   <section data-panel="table" class="on">
     <div class="head">Game</div>
     <select id="game-pick"></select>
-    <div class="row"><button class="danger" id="newgame">New game</button></div>
+    <div class="row"><button class="danger" id="newgame">Set</button></div>
     <hr>
-    <div class="head">Table size</div>
+    <div class="head">Board size</div>
     <select id="board"></select>
     <div class="row" style="margin-top:6px">
       <div><label for="bw">W (mm)</label><input type="number" id="bw" min="100" max="4000" step="10"></div>
@@ -136,23 +132,23 @@
     <div class="row" style="margin-top:6px"><button id="fit">Fit board to window</button></div>
 
     <hr>
-    <div class="head">Table surface</div>
+    <div class="head">Battle mat</div>
     <select id="texture">
       <option value="dust">Dusty battlefield</option>
       <option value="ash">Ash waste</option>
       <option value="plain">Plain dark</option>
     </select>
-    <div class="row" style="margin-top:6px"><button id="reseed">New surface</button></div>
-    <label class="check"><input type="checkbox" id="showgrid" checked> Show the measuring grid</label>
+    <div class="row" style="margin-top:6px"><button id="reseed">Re-paint</button></div>
+    <label class="check"><input type="checkbox" id="showgrid" checked> Show grid</label>
 
     <hr>
     <div class="head">Terrain and scenery</div>
     <select id="tkind"></select>
     <div class="row" style="margin-top:6px">
-      <button class="primary" id="tadd">Add terrain</button>
+      <button class="primary" id="tadd">Add</button>
       <button class="danger" id="tclear">Clear all</button>
     </div>
-    <label class="check"><input type="checkbox" id="tlock"> Lock terrain against dragging</label>
+    <label class="check"><input type="checkbox" id="tlock"> Lock terrain</label>
 
     <hr>
     <div id="official-layouts" hidden>
@@ -803,25 +799,19 @@
 'use strict';
 
 // Positions are always stored in millimetres. zoom = pixels per millimetre.
-//
 // ---------------------------------------------------------------------------------------
-// Rulesets. Everything below is data, not logic: the table, the selection, the movement,
-// the terrain, the network, the chat and the dice know nothing about any single game.
-// Adding a game means adding an entry here, not touching the engine.
-//
-//   unit        how distances are shown. Storage stays millimetres.
-//   boards      table sizes in millimetres, whatever the game quotes them in.
-//   baseSizes   base footprints. 'round' draws an ellipse, so ovals work.
+//   unit        how distances are shown. Storage stays mm.
+//   boards      table sizes in mm.
+//   baseSizes   base footprints.
 //   vocab       what this game calls a group of models, and one model.
-//   actions      the action a group declares for the turn. Empty hides the control.
+//   actions     the action a group declares for the turn.
 //   counters    one per group counter, such as Epic blast markers. null hides it.
-//   stats       per model numbers worth tracking. Empty hides the block.
-//   templates   area templates, diameter in millimetres.
-//   barrage     a barrage table, when the game has one. null hides the control.
+//   stats       per model numbers worth tracking.
+//   templates   area templates, diameter in mm.
+//   barrage     a barrage table, when the game has one.
 // ---------------------------------------------------------------------------------------
 
-// Scenery. A piece has a drawing style (kind) and a footprint. Styles are shared by every
-// ruleset; footprint sets can be ruleset specific, such as the 40k area terrain shapes.
+// A piece has a drawing style (kind) and a footprint.
 const TERRAIN_KINDS = ['woods', 'ruins', 'building', 'hill', 'crater', 'water', 'road', 'wall',
                        'crossroad', 'road-corner', 'zone', 'zone-tri', 'zone-tri-m'];
 const TERRAIN_LABEL = {
@@ -830,19 +820,18 @@ const TERRAIN_LABEL = {
   zone: 'Area zone', 'zone-tri': 'Area triangle', 'zone-tri-m': 'Area triangle, mirrored',
 };
 const TERRAIN_SHARED = [
-  { kind: 'woods',    name: 'Woods',          w: 150, h: 110 },
-  { kind: 'ruins',    name: 'Ruins',          w: 120, h: 90 },
-  { kind: 'building', name: 'Building',       w: 80,  h: 60 },
-  { kind: 'hill',     name: 'Hill',           w: 220, h: 150 },
-  { kind: 'crater',   name: 'Crater field',   w: 110, h: 90 },
-  { kind: 'water',    name: 'River or marsh', w: 400, h: 70 },
-  { kind: 'road',     name: 'Road',           w: 500, h: 35 },
-  { kind: 'crossroad', name: 'Crossroads',    w: 220, h: 220 },
-  { kind: 'road-corner', name: 'Road corner', w: 220, h: 220 },
-  { kind: 'wall',     name: 'Wall or hedge',  w: 160, h: 10 },
+  { kind: 'woods',        name: 'Woods',          w: 150, h: 110 },
+  { kind: 'ruins',        name: 'Ruins',          w: 120, h: 90 },
+  { kind: 'building',     name: 'Building',       w: 80,  h: 60 },
+  { kind: 'hill',         name: 'Hill',           w: 220, h: 150 },
+  { kind: 'crater',       name: 'Crater field',   w: 110, h: 90 },
+  { kind: 'water',        name: 'River or marsh', w: 400, h: 70 },
+  { kind: 'road',         name: 'Road',           w: 500, h: 35 },
+  { kind: 'crossroad',    name: 'Crossroads',     w: 220, h: 220 },
+  { kind: 'road-corner',  name: 'Road corner',    w: 220, h: 220 },
+  { kind: 'wall',         name: 'Wall or hedge',  w: 160, h: 10 },
 ];
-// Warhammer 40,000 11th edition area terrain footprints, from gamemat.eu. Sizes are the
-// quoted inches converted at 25.4 mm; the count is how many a table uses.
+// wh40k 11th ed area terrain footprints.
 const IN = n => Math.round(n * 25.4 * 10) / 10;
 const TERRAIN_SETS = {
   w40k11: [
@@ -855,8 +844,7 @@ const TERRAIN_SETS = {
   ],
 };
 
-// Layout catalogues are JSON data blocks near the end of this file, one per game. Adding a
-// layout is data entry, not a JavaScript change.
+// Layout catalogues are JSON data blocks near the end of this file, one per game.
 const OFFICIAL_LAYOUTS = { w40k: [], netea: [] };
 const layoutsForGame = () => OFFICIAL_LAYOUTS[GAME.id] || [];
 
@@ -871,30 +859,30 @@ const GAMES = {
     id: 'netea', name: 'Epic: NetEA',
     unit: CM,
     vocab: { group: 'Formation', model: 'Stand', groups: 'formations', models: 'stands' },
-    boards: [                                   // 1 foot = 304.8 mm
+    boards: [ // 1 foot = 304.8 mm
       { name: "6' x 4' (standard game)", w: 1829, h: 1219 },
       { name: "4' x 4' (small game)",    w: 1219, h: 1219 },
       { name: "8' x 4' (large game)",    w: 2438, h: 1219 },
       { name: "3' x 4' (half table)",    w: 914,  h: 1219 },
     ],
     baseSizes: [
-      { name: 'Infantry 20 x 5',  w: 20, h: 5 },
-      { name: 'Vehicle 20 x 20',  w: 20, h: 20 },
-      { name: 'Large 30 x 30',    w: 30, h: 30 },
-      { name: 'Max 40 x 40',      w: 40, h: 40 },
+      { name: '20 x 5',  w: 20, h: 5 },
+      { name: '20 x 10', w: 20, h: 10 },
+      { name: '20 x 20', w: 20, h: 20 },
+      { name: '30 x 30', w: 30, h: 30 },
+      { name: '40 x 12', w: 40, h: 12 },
+      { name: '40 x 40', w: 40, h: 40 },
     ],
-    // From the NetEA tournament pack. mult = move allowance as a multiple of speed.
     actions: [
-      { key: 'advance',   name: 'Advance',        mult: 1, note: 'Move 1x speed, then shoot.' },
-      { key: 'double',    name: 'Double',         mult: 2, note: 'Move 2x speed, shoot at -1 to hit.' },
-      { key: 'march',     name: 'March',          mult: 3, note: 'Move 3x speed. No shooting.' },
-      { key: 'engage',    name: 'Engage',         mult: 1, note: 'Charge move, then assault.' },
-      { key: 'marshal',   name: 'Marshal',        mult: 1, note: 'Move 1x speed or regroup.' },
-      { key: 'hold',      name: 'Hold',           mult: 1, note: 'Shoot, regroup, or move 1x speed.' },
-      { key: 'sustained', name: 'Sustained Fire', mult: 0, note: 'No move. Shoot at +1 to hit.' },
-      { key: 'overwatch', name: 'Overwatch',      mult: 0, note: 'No move. Reactive fire.' },
+      { key: 'advance',   name: 'Advance',        mult: 1, note: 'May make one move and then shoot.' },
+      { key: 'double',    name: 'Double',         mult: 2, note: 'May make two moves and then shoot with a -1 modifier.' },
+      { key: 'march',     name: 'March',          mult: 3, note: 'May make three moves.' },
+      { key: 'engage',    name: 'Engage',         mult: 1, note: 'May make one "charge" move and then fight an assault' },
+      { key: 'marshal',   name: 'Marshal',        mult: 1, note: 'May either shoot with a -1 modifier and then regroup, or make one move and then regroup.' },
+      { key: 'hold',      name: 'Hold',           mult: 1, note: 'The formation may make one move or shoot or regroup.' },
+      { key: 'sustained', name: 'Sustained Fire', mult: 0, note: 'May not move, but can shoot with a +1 modifier.' },
+      { key: 'overwatch', name: 'Overwatch',      mult: 0, note: 'May not move. Being on overwatch allows the formation to interrupt an enemy formation\'s action to shoot at it.' },
     ],
-    // A formation breaks once its blast markers reach its stand count.
     counters: { key: 'bm', name: 'Blast markers', breaksAtModelCount: true },
     stats: [
       { key: 'speed', label: 'Speed', unit: true, max: 200, step: 5 },
@@ -904,10 +892,6 @@ const GAMES = {
       { kind: 'barrage', name: 'Barrage (7.4 cm)', d: 74 },
       { kind: 'orbital', name: 'Orbital bombardment (12 cm)', d: 120 },
     ],
-    // The tournament pack barrage table. The column counts EXTRA templates, so "One" at
-    // 4-5 barrage points puts two on the table. Hit rolls are AP against infantry and AT
-    // against armour, and macro weapons always use AP. At 3 barrage points the pack says
-    // AT 5+ while an older rulebook transcription says AT 6+; the pack wins here.
     barrage: [
       { max: 1,  extra: 0, bm: 0, ap: '6+', at: '6+' },
       { max: 2,  extra: 0, bm: 0, ap: '5+', at: '6+' },
@@ -922,8 +906,7 @@ const GAMES = {
     listFormat: 'netea',
   },
 
-  // Base sizes are the standard Citadel footprints. Confirm the table sizes against your
-  // current edition before you trust them at an event.
+
   w40k: {
     id: 'w40k', name: 'Warhammer 40,000',
     unit: INCH,
@@ -934,16 +917,26 @@ const GAMES = {
       { name: 'Combat Patrol 30 x 22 in', w: 762,  h: 559 },
     ],
     baseSizes: [
-      { name: 'Round 25 mm', w: 25, h: 25, shape: 'round' },
-      { name: 'Round 28 mm', w: 28, h: 28, shape: 'round' },
-      { name: 'Round 32 mm', w: 32, h: 32, shape: 'round' },
-      { name: 'Round 40 mm', w: 40, h: 40, shape: 'round' },
-      { name: 'Round 50 mm', w: 50, h: 50, shape: 'round' },
-      { name: 'Round 60 mm', w: 60, h: 60, shape: 'round' },
-      { name: 'Oval 75 x 42 mm',   w: 75,  h: 42,  shape: 'round' },
-      { name: 'Oval 90 x 52 mm',   w: 90,  h: 52,  shape: 'round' },
-      { name: 'Oval 105 x 70 mm',  w: 105, h: 70,  shape: 'round' },
-      { name: 'Oval 170 x 109 mm', w: 170, h: 109, shape: 'round' },
+      { name: '25mm',      w: 25,  h: 25,  shape: 'round' },
+      { name: '28mm',      w: 28,  h: 28,  shape: 'round' },
+      { name: '32mm',      w: 32,  h: 32,  shape: 'round' },
+      { name: '40mm',      w: 40,  h: 40,  shape: 'round' },
+      { name: '50mm',      w: 50,  h: 50,  shape: 'round' },
+      { name: '60mm',      w: 60,  h: 60,  shape: 'round' },
+      { name: '70mm',      w: 70,  h: 70,  shape: 'round' },
+      { name: '80mm',      w: 80,  h: 80,  shape: 'round' },
+      { name: '90mm',      w: 90,  h: 90,  shape: 'round' },
+      { name: '1000mm',    w: 100, h: 100, shape: 'round' },
+      { name: '130mm',     w: 130, h: 130, shape: 'round' },
+      { name: '160mm',     w: 160, h: 160, shape: 'round' },
+      { name: '60x35mm',   w: 60,  h: 35,  shape: 'round' },
+      { name: '70x25mm',   w: 70,  h: 25,  shape: 'round' },
+      { name: '75x42mm',   w: 75,  h: 42,  shape: 'round' },
+      { name: '90x52mm',   w: 90,  h: 52,  shape: 'round' },
+      { name: '105x70mm',  w: 105, h: 70,  shape: 'round' },
+      { name: '120x92mm',  w: 120, h: 92,  shape: 'round' },
+      { name: '150x95mm',  w: 150, h: 95,  shape: 'round' },
+      { name: '170x105mm', w: 170, h: 105, shape: 'round' },
     ],
     actions: [],
     counters: null,
@@ -957,8 +950,6 @@ const GAMES = {
     listFormat: 'w40k',
   },
 
-  // Two neutral profiles for anything not described yet. They claim no rules, so nothing
-  // in them can be wrong: a table, some base sizes, and all the shared tools.
   'sandbox-mm': {
     id: 'sandbox-mm', name: 'Sandbox (centimetres)',
     unit: CM,
@@ -1010,8 +1001,6 @@ const GAMES = {
   },
 };
 
-// The live ruleset, plus the aliases the rest of the file reads. useGame refreshes them, so
-// switching games never reaches into the drawing, the panel or the network code.
 let GAME = GAMES.netea;
 let SIZES = [], BOARDS = [], ACTIONS = [], TEMPLATES = [], BARRAGE = [];
 
@@ -1027,7 +1016,6 @@ function useGame(id) {
 useGame('netea');
 
 const statOf = key => (GAME.stats || []).find(x => x.key === key) || null;
-// Damage is always stored as damage taken. A ruleset that counts wounds shows what is left.
 const showsRemaining = () => (statOf('dc') || {}).mode === 'remaining';
 const woundLabel = () => (statOf('dc') || {}).lost || 'Damage taken';
 const healthText = b => showsRemaining() ? `${Math.max(0, b.dc - b.dmg)}/${b.dc}` : `${b.dmg}/${b.dc}`;
@@ -1041,17 +1029,13 @@ const hasBarrage = () => BARRAGE.length > 0;
 const barrageRow = bp => BARRAGE.find(r => bp <= r.max) || BARRAGE[BARRAGE.length - 1];
 const templateOf = kind => TEMPLATES.find(t => t.kind === kind) || TEMPLATES[0];
 
-// Three layers, kept apart on purpose:
-//   geometry   always millimetres
-//   stats      in the ruleset's unit, because that is how a datasheet reads: Move 6 in
-//   display    whatever you picked, so you can read a 40k table in centimetres
 const UNITS = { cm: CM, in: INCH };
 const UNIT_KEY = 'netea-sandbox-unit';
-let unitPref = '';                        // '' follows the ruleset
+let unitPref = '';
 const unit = () => UNITS[unitPref] || GAME.unit;
 const toUnit = mm => mm / unit().mm;
 const showLen = mm => `${toUnit(mm).toFixed(1)} ${unit().name}`;
-const statToMm = v => v * GAME.unit.mm;   // a datasheet number into geometry
+const statToMm = v => v * GAME.unit.mm;
 
 const COLORS = ['#c0392b', '#2980b9', '#27ae60', '#d4ac0d', '#8e44ad', '#d35400',
                 '#16a085', '#c0567b', '#7f8c8d', '#2c7873', '#a15c2e', '#5b6ee1'];
@@ -1064,15 +1048,13 @@ const TERRAIN_KEY = 'netea-sandbox-terrain';
 const TABLE_FORMAT = 'netea-sandbox/table';
 const PROFILE_FORMAT = 'netea-sandbox/army';
 const TERRAIN_FORMAT = 'netea-sandbox/terrain';
-const HANDLE_PX = 22;   // rotate knob distance from base edge, in screen pixels
-const GRAB_PX = 9;      // knob grab radius, in screen pixels
+const HANDLE_PX = 22;
+const GRAB_PX = 10;
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 
-// One stable id per browser. Base ids and formation keys carry it, so two peers never
-// land on the same id and each side can tell its own army from the other's.
 const clientId = (() => {
   let v = localStorage.getItem(CLIENT_KEY);
   if (!v) { v = 'c' + Math.random().toString(36).slice(2, 7); localStorage.setItem(CLIENT_KEY, v); }
@@ -1081,8 +1063,8 @@ const clientId = (() => {
 
 let bases = [];
 let nextId = 1;
-let groups = {};         // formation tag -> { action, bm }
-// Board is centred on the world origin, so (0,0) is always the table centre.
+let groups = {};
+// (0,0) is the table centre.
 let board = { w: BOARDS[0].w, h: BOARDS[0].h, texture: 'dust', seed: 1337, grid: true };
 const cam = { x: 0, y: 0, zoom: 2 };
 const sel = new Set();
@@ -1102,12 +1084,9 @@ const groupState = key => (groups[key] = groups[key] || { action: '', bm: 0 });
 // The session creator holds the top left corner, the joiner the bottom right.
 const deployCorner = () => (netRole === 'guest' ? 'br' : 'tl');
 
-/* ---------- selection ---------- */
-
 const selBases = () => bases.filter(b => sel.has(b.id));
 // Panel fields need one base to read from; the last in draw order is the newest.
 const lead = () => { const a = selBases(); return a.length ? a[a.length - 1] : null; };
-// One formation key, or null when the selection spans several or none.
 function selGroup() {
   const keys = new Set(selBases().map(b => b.gkey).filter(Boolean));
   return keys.size === 1 ? [...keys][0] : null;
@@ -1130,14 +1109,14 @@ function toScreen(wx, wy) {
   return { x: (wx - cam.x) * cam.zoom + canvas.clientWidth / 2,
            y: (wy - cam.y) * cam.zoom + canvas.clientHeight / 2 };
 }
-// Point in the base's own frame, so hit tests ignore rotation.
+// Point in the base's own frame, hit tests ignore rotation.
 function toLocal(b, wx, wy) {
   const a = -b.rot * Math.PI / 180, dx = wx - b.x, dy = wy - b.y;
   return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) };
 }
 function hits(b, wx, wy) {
   const p = toLocal(b, wx, wy);
-  // Thin infantry strips are hard to grab, so give every base a small click margin.
+  // Give every base a small click margin.
   const m = 2 / cam.zoom;
   if (b.shape === 'round') return (p.x / (b.w / 2 + m)) ** 2 + (p.y / (b.h / 2 + m)) ** 2 <= 1;
   const inBox = Math.abs(p.x) <= b.w / 2 + m && Math.abs(p.y) <= b.h / 2 + m;
@@ -1165,8 +1144,7 @@ function pick(wx, wy) {
 }
 
 
-// Small deterministic generator: the same seed always paints the same battlefield,
-// so a saved table looks identical when it loads.
+// Small deterministic generator: the same seed always paints the same battlefield.
 // FNV style string hash: turns a base id into a stable seed.
 function hashId(str) {
   let h = 2166136261;
@@ -1197,16 +1175,14 @@ function makeBase(o) {
     speed: 0, dc: 0, dmg: 0, terrain: '', template: '', owner: clientId,
   }, o);
 }
+
 // While a peer is linked, each player commands only their own pieces. Terrain belongs to
 // the table and stays shared. Without a link everything is yours, so solo play is untouched.
 const linked = () => !!(chan && chan.readyState === 'open');
 const movable = b => !linked() || !!b.terrain || mine(b);
 const foreign = b => linked() && !b.terrain && !mine(b);
 const ownsGroup = key => !linked() || bases.some(b => b.gkey === key && mine(b));
-
-// Terrain and templates share the base record, so dragging and resizing need no new code.
 const isStand = b => !b.terrain && !b.template;
-// "not a stand" is not the same as "terrain" now that templates exist, so say which.
 const isTerrain = b => !!b.terrain;
 const stands = () => bases.filter(isStand);
 const terrainPieces = () => bases.filter(isTerrain);
@@ -1218,13 +1194,16 @@ function addBase(size, wx, wy) {
   setSel([b.id]);
   return b;
 }
+
 const snapshot = () => ({ format: TABLE_FORMAT, version: 1, game: GAME.id,
                           bases, cam, board, nextId, groups, measures,
                           list: listText, title: listTitle });
+
 function persist(sync = true) {
   localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
   if (sync) sendState();             // a settled change also goes to the other player
 }
+
 function adopt(s) {
   if (!s || !Array.isArray(s.bases)) throw new Error('no bases array');
   bases = s.bases.map(b => makeBase(b));       // fill fields an older file may lack
@@ -1243,9 +1222,7 @@ function adopt(s) {
   listTitle = s.title || '';
   pending = null;
 }
-// Tables saved before formations had a key of their own hold only the printed group name,
-// and their groups object is keyed by that name. Without this, such a table loads with no
-// formation selected ever: no actions, no blast markers, no badges.
+
 function migrateGroups() {
   const moved = {};
   for (const b of bases) {
@@ -1255,7 +1232,6 @@ function migrateGroups() {
     if (old && !groups[b.gkey]) moved[b.gkey] = old;
   }
   Object.assign(groups, moved);
-  // Drop the name keyed leftovers, so a formation is not counted twice.
   for (const key of Object.keys(groups)) {
     if (!key.includes('#') && bases.some(b => b.group === key)) delete groups[key];
   }
@@ -1265,6 +1241,7 @@ function restore() {
   try { adopt(JSON.parse(localStorage.getItem(STORE_KEY) || 'null')); return true; }
   catch { return false; }
 }
+
 function fitBoard() {
   const pad = 60;
   cam.x = 0; cam.y = 0;
@@ -1272,6 +1249,7 @@ function fitBoard() {
     (canvas.clientWidth - pad * 2) / board.w,
     (canvas.clientHeight - pad * 2) / board.h));
 }
+
 function commit() { persist(); draw(); }
 
 /* ---------- army list import ---------- */
@@ -1314,54 +1292,76 @@ function parseArmy(text) {
   return army;
 }
 
-// The Warhammer 40,000 app SHORT export. One unit per line, with an optional model count:
+// SHORT export. One unit per line, with an optional model count:
 //
-//   Xenos - Orks - Dread Mob, More Dakka!
+// Xenos - Orks - Dread Mob, More Dakka!
 //
-//   Boss Snikrot (75pts)
-//   10x Boyz (75pts)
-//   6x Killa Kans (240pts)
+// Boss Snikrot (75pts)
+// 10x Boyz (75pts)
+// 6x Killa Kans (240pts)
 //
-// The leading count is read as models in that unit, which is what "10x Boyz" means. A
-// repeated single model datasheet that an exporter collapsed into "2x" therefore arrives as
-// one unit of two: select one and use Ungroup if you want them apart.
+// The leading count is read as models in that unit, which is what "10x Boyz" means.
 const PTS_LINE = /^(?:(\d+)\s*x\s*)?(.+?)\s*\((\d+)\s*(?:pts|points|pt)\)\s*$/i;
+
+// A unit line with no cost, such as "10x Boyz".
+const COUNT_LINE = /^(\d+)\s*x\s*(.+?)\s*$/i;
 
 function parse40kShort(text) {
   const army = { name: '', force: '', formations: [] };
-  for (let raw of text.split('\n')) {
-    const line = raw.trim().replace(/^[-*\u2022]\s*/, '');
-    if (!line) continue;
+  const lines = text.split('\n').map(l => l.trim().replace(/^[-*\u2022]\s*/, '')).filter(Boolean);
+  // A list that quotes costs somewhere uses them to mark its units, and every other line is
+  // a heading. A list that quotes no cost at all has to be read more freely, or it yields
+  // nothing: there a plain name counts as a unit.
+  const costed = lines.some(l => PTS_LINE.test(l));
+  // "10x Boyz" is the signal that a costless list really is a list of units. Without it a
+  // plain line stays a heading, so an Epic list or a page of prose is not read as an army.
+  const counted = !costed && lines.some(l => COUNT_LINE.test(l));
+
+  for (const line of lines) {
     // Totals and section headings carry no models, so they never become a unit.
     if (/^(total|points|army|detachment|faction|list)\b.*:/i.test(line)) continue;
     if (/^\(?\d+\s*(?:pts|points)\b/i.test(line)) continue;
 
-    const m = line.match(PTS_LINE);
-    if (!m) {
-      // The first line without a cost names the army; later ones are section headings.
-      if (!army.name) army.name = line;
-      else if (!army.force && /[a-z]/.test(line) && line.length < 60) army.force = line;
+    const withCost = line.match(PTS_LINE);
+    if (withCost) {
+      const count = Math.max(1, Math.min(60, +withCost[1] || 1));
+      const name = withCost[2].trim();
+      army.formations.push({ name, points: +withCost[3], models: [{ count, name }] });
       continue;
     }
-    const count = Math.max(1, Math.min(60, +m[1] || 1));
-    const name = m[2].trim();
-    army.formations.push({ name, points: +m[3], models: [{ count, name }] });
+
+    const withCount = costed ? null : line.match(COUNT_LINE);
+    // An all capitals line is a section heading such as CHARACTERS, never a unit.
+    const plain = counted && !withCount && army.name && /[a-z]/.test(line) && line.length < 60;
+    if (withCount || plain) {
+      const count = withCount ? Math.max(1, Math.min(60, +withCount[1] || 1)) : 1;
+      const name = (withCount ? withCount[2] : line).trim();
+      army.formations.push({ name, points: 0, models: [{ count, name }] });
+      continue;
+    }
+
+    // The first line without a cost names the army; a later one names the force.
+    if (!army.name) army.name = line;
+    else if (!army.force && /[a-z]/.test(line) && line.length < 60) army.force = line;
   }
   return army;
 }
 
-// Which format a paste is in, decided by what the text actually contains rather than by
-// which game is selected: a NetEA list ends its headers in [points], a 40k list ends its
-// unit lines in (points).
-function sniffFormat(text) {
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-  const netea = lines.filter(l => /\[\d+\]\s*$/.test(l)).length;
-  const short40k = lines.filter(l => PTS_LINE.test(l)).length;
-  if (!netea && !short40k) return null;
-  return short40k > netea ? 'w40k' : 'netea';
-}
-
 const PARSERS = { netea: parseArmy, w40k: parse40kShort };
+
+// The selected game picks the parser. Counting brackets guessed at the format, and a list
+// that carries no points at all gave no signal to guess from. A parser that finds no unit
+// has simply been given the wrong kind of text, so the other parsers get a turn: that keeps
+// a list pasted under the wrong game working, and the caller warns about it.
+function parseList(text) {
+  const first = PARSERS[GAME.listFormat] ? GAME.listFormat : 'netea';
+  const order = [first, ...Object.keys(PARSERS).filter(name => name !== first)];
+  for (const format of order) {
+    const army = PARSERS[format](text);
+    if (army.formations.length) return { format, army };
+  }
+  return { format: first, army: { name: '', force: '', formations: [] } };
+}
 
 // Label forms from short to long. "Deth Kopta" -> DK, "Warbike" -> WA, WAR, WARB, WARBI.
 function shortForms(name) {
@@ -1402,8 +1402,7 @@ const countOf = f => modelsOf(f).reduce((n, m) => n + m.count, 0);
 // specs maps a model name to its own base size, speed and damage capacity, so a saved
 // profile keeps what you set by hand. Anything unlisted falls back to the chosen default.
 function importArmy(text, size, replace, specs) {
-  const format = sniffFormat(text) || GAME.listFormat || 'netea';
-  const army = (PARSERS[format] || parseArmy)(text);
+  const { format, army } = parseList(text);
   if (!army.formations.length) {
     throw new Error('found no unit lines. A NetEA list needs "NAME [points]" headers, ' +
                     'a Warhammer 40,000 list needs "10x Boyz (75pts)" lines');
@@ -1413,8 +1412,7 @@ function importArmy(text, size, replace, specs) {
                                        size, (specs && specs[name]) || {});
   const labels = buildLabels(army.formations.flatMap(f => modelsOf(f).map(m => m.name)));
 
-  // Replacing the army keeps the terrain: you lay the table out once, then swap armies.
-  // Replacing your army leaves the terrain and the other player's army untouched.
+  // Replacing the army keeps the terrain.
   if (replace) {
     const dropped = new Set(bases.filter(b => isStand(b) && mine(b)).map(b => b.gkey));
     bases = bases.filter(b => !(isStand(b) && mine(b)));
@@ -1422,7 +1420,7 @@ function importArmy(text, size, replace, specs) {
   }
   sel.clear();
   pending = null;
-  const placed = [];                 // the stands this import created, for the mirror step
+  const placed = [];
 
   const gap = 3, blockGap = 18, rowGap = 26, margin = 40, maxCols = 6;
   // Wrap inside half the table width, so the army lands as a deployment block.
@@ -1430,7 +1428,7 @@ function importArmy(text, size, replace, specs) {
   let cx = left, cy = -board.h / 2 + margin, rowH = 0, added = 0;
 
   army.formations.forEach((f, fi) => {
-    // One model type per row: a mixed formation reads as 4 Warbike then 4 Warbuggy.
+    // One model type per row: for example a mixed formation reads as 4 Warbike then 4 Warbuggy.
     const rows = modelsOf(f).map(m => {
       const s = specOf(m.name);
       const cols = Math.min(maxCols, m.count);
@@ -1442,8 +1440,8 @@ function importArmy(text, size, replace, specs) {
     if (cx > left && cx + bw > right) { cx = left; cy += rowH + rowGap; rowH = 0; }
 
     const color = COLORS[fi % COLORS.length];
-    // Number the formation for the player, but key it by client: both armies can hold a
-    // formation called "1. KULT OF SPEED".
+    // Number the formation for the player, but key it by client:
+    // for example both armies can hold a formation called "1. KULT OF SPEED".
     const tag = `${fi + 1}. ${f.name} [${f.points}]`;
     const gkey = `${clientId}#${fi + 1}`;
     groups[gkey] = { action: '', bm: 0 };
@@ -2561,7 +2559,7 @@ function applyGameToPanel() {
   $('counter-wrap').hidden = !hasCounter();
   $('counter-label').textContent = hasCounter() ? GAME.counters.name : '';
   $('form-head').textContent = v.group;
-  $('app-title').textContent = `Wartabler.com: ${GAME.name}`;
+  $('app-title').textContent = `wartabler.com`;
   $('help-group').textContent = v.group.toLowerCase();
   $('fmake').textContent = 'Group';
   $('fbreak').textContent = `Ungroup these ${v.models}`;
@@ -2862,13 +2860,11 @@ function syncFormationBox() {
   const picked = selBases().filter(isStand);
   const spread = new Set(picked.map(b => b.gkey).filter(Boolean)).size > 1;
   $('form-box').hidden = !tag;
-  // Stands added by hand belong to no formation, so actions and blast markers have nothing
-  // to attach to. Offer to group them instead of showing an empty panel.
   $('noform-box').hidden = !!tag || !picked.some(movable);
   if (!tag) {
     const v = words();
     $('noform-note').textContent = spread
-      ? `The selection covers several ${v.groups}. Select one to work on it.`
+      ? `The selection covers several ${v.groups}. Select one.`
       : `These ${v.models} are in no ${v.group.toLowerCase()} yet.`;
     return;
   }
