@@ -132,9 +132,19 @@
   #dice-log .sum { color: #e6e8eb; }
   #tabs button.quick, .row button.quick { flex: 1; }
 
-  #help { position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 1; color: #6f7883;
-    font-size: 11px; background: #1e2126cc; border: 1px solid #2b3037; border-radius: 6px; padding: 8px 10px; }
+  /* The help starts as one small button, because a permanent wall of keys earns no space. */
+  #help-toggle { position: absolute; bottom: 12px; left: 12px; z-index: 4; width: 26px; height: 26px;
+    padding: 0; border-radius: 50%; background: #1e2126ee; border: 1px solid #33383f;
+    color: #9aa3ad; font-size: 13px; line-height: 1; cursor: pointer; }
+  #help-toggle:hover, #help-toggle.on { background: #2f353d; color: #e6e8eb; }
+  #help { position: absolute; bottom: 46px; left: 12px; z-index: 4; width: 300px; color: #6f7883;
+    font-size: 11px; background: #1e2126f2; border: 1px solid #33383f; border-radius: 6px;
+    padding: 8px 10px; }
+  #help .keys { display: flex; flex-direction: column; gap: 3px; }
   #help b { color: #9aa3ad; font-weight: 600; }
+  #help #feedback { display: inline-block; margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid #2b3037; color: #8ab4e8; text-decoration: none; }
+  #help #feedback:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -829,12 +839,23 @@
   <button id="move-undo">Undo</button>
 </div>
 
-<div id="help">
-  <b>Drag</b> move &middot; <b>Shift-click</b> add &middot; <b>drag empty space</b> box select &middot;
-  <b>Double-click</b> <span id="help-group">formation</span> &middot; <b>Cmd/Ctrl-A</b> all &middot;
-  <b>knob</b> or <b>Q/E</b> rotate &middot; <b>Arrows</b> nudge 1mm, <b>Shift</b> 10mm &middot;
-  <b>Del</b> remove &middot; <b>Enter/Esc</b> confirm or undo a move &middot;
-  <b>Wheel</b> zoom &middot; <b>Space-drag</b> or <b>middle-drag</b> pan
+<button id="help-toggle" type="button" title="Keys and help">?</button>
+
+<div id="help" hidden>
+  <div class="keys">
+    <span><b>Drag</b> move</span>
+    <span><b>Shift-click</b> add to selection</span>
+    <span><b>Drag empty space</b> box select</span>
+    <span><b>Double-click</b> whole <span id="help-group">formation</span></span>
+    <span><b>Cmd/Ctrl-A</b> select all</span>
+    <span><b>Knob</b> or <b>Q</b> <b>E</b> rotate</span>
+    <span><b>Arrows</b> nudge 1mm, <b>Shift</b> 10mm</span>
+    <span><b>Del</b> remove</span>
+    <span><b>Enter</b> <b>Esc</b> confirm or undo a move</span>
+    <span><b>Wheel</b> zoom, <b>Space-drag</b> pan</span>
+  </div>
+  <a id="feedback" href="https://github.com/t00mas/wartabler/issues" target="_blank"
+     rel="noopener noreferrer">Report a problem or suggest something</a>
 </div>
 
 <script>
@@ -2561,6 +2582,11 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     return;
   }
+  if (e.key === 'Escape' && !$('help').hidden) {
+    showHelp(false);
+    e.preventDefault();
+    return;
+  }
   if (e.key === 'Escape' && tool === 'measure') {   // put the laser down
     setTool('select');
     e.preventDefault();
@@ -3840,6 +3866,17 @@ makeDraggable($('inspector'), $('grip2'), INSPECT_KEY);
 makeDraggable($('comms'), $('grip3'), COMMS_KEY);
 
 $('insp-close').addEventListener('click', () => { setSel([]); draw(); });
+
+/* ---------- help ---------- */
+
+const HELP_KEY = 'wartabler-help-open';
+function showHelp(open) {
+  $('help').hidden = !open;
+  $('help-toggle').classList.toggle('on', open);
+  localStorage.setItem(HELP_KEY, open ? '1' : '');
+}
+$('help-toggle').addEventListener('click', () => showHelp($('help').hidden));
+showHelp(localStorage.getItem(HELP_KEY) === '1');
 
 /* ---------- boot ---------- */
 
