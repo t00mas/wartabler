@@ -224,6 +224,7 @@
     </div>
 
     <div id="net-host-box" hidden>
+      <div class="row"><button id="net-cancel-host">Cancel</button></div>
       <label for="net-offer">Step 1. Send this invite code to your opponent</label>
       <textarea id="net-offer" readonly style="min-height:70px"></textarea>
       <div class="row" style="margin-top:6px"><button id="net-copy-offer">Copy invite code</button></div>
@@ -233,6 +234,7 @@
     </div>
 
     <div id="net-join-box" hidden>
+      <div class="row"><button id="net-cancel-join">Cancel</button></div>
       <label for="net-offer-in">Step 1. Paste the invite code you were sent</label>
       <textarea id="net-offer-in" style="min-height:70px"></textarea>
       <div class="row" style="margin-top:6px"><button class="primary" id="net-make-answer">Make reply code</button></div>
@@ -3127,6 +3129,7 @@ function syncForm() {
   const picked = selBases(), b = lead();
   syncOwnership(picked);
   $('inspector').hidden = !b;                  // no selection, no panel in the way
+  if (b) keepOnScreen($('inspector'));
   $('sel-form').hidden = !b;
   syncFormationBox();
   if (!b) return;
@@ -3407,6 +3410,7 @@ function setComms(popOut) {
     }
     $('link-moved').hidden = false;
     $('comms').hidden = false;
+    keepOnScreen($('comms'));
     unread = 0;
     $('tabs').querySelector('[data-tab=link]').textContent = 'Link';
   } else {
@@ -3693,6 +3697,23 @@ $('net-accept').addEventListener('click', async () => {
   }
 });
 
+// Changing your mind must be possible: a half started session leaves no way back otherwise.
+function resetSession() {
+  if (chan) chan.close();
+  if (pc) pc.close();
+  chan = null; pc = null; seeded = false; netRole = '';
+  for (const id of ['net-offer', 'net-answer', 'net-offer-in', 'net-answer-in']) $(id).value = '';
+  $('net-host-box').hidden = true;
+  $('net-join-box').hidden = true;
+  $('net-live').hidden = true;
+  $('net-start').hidden = false;
+  setComms(false);
+  netStatus('Not connected');
+  syncForm();
+}
+$('net-cancel-host').addEventListener('click', resetSession);
+$('net-cancel-join').addEventListener('click', resetSession);
+
 $('net-drop').addEventListener('click', () => {
   if (chan) chan.close();
   if (pc) pc.close();
@@ -3742,7 +3763,33 @@ $('myname').value = localStorage.getItem(NAME_KEY) || '';
 /* ---------- draggable panels ---------- */
 
 // Both panels drag the same way, and each remembers where you left it.
+// A position saved on a wide window used to be applied unchanged on a narrow one, which put
+// a panel out of reach for good, because the position outlives the session.
+const dragPanels = [];
+
+function keepOnScreen(panelEl) {
+  if (!panelEl.style.left) return;                 // still docked by the stylesheet
+  const wide = panelEl.offsetWidth || 240;
+  const tall = panelEl.offsetHeight || 200;
+  // Whole panel if it fits, otherwise at least a strip to grab. A drag may still hang a
+  // panel over an edge on purpose; this only rescues one that cannot be reached.
+  const maxX = wide + 24 <= window.innerWidth ? window.innerWidth - wide - 12 : window.innerWidth - 40;
+  const maxY = tall + 24 <= window.innerHeight ? window.innerHeight - tall - 12 : window.innerHeight - 30;
+  panelEl.style.left = Math.max(0, Math.min(maxX, parseFloat(panelEl.style.left) || 0)) + 'px';
+  panelEl.style.top = Math.max(0, Math.min(maxY, parseFloat(panelEl.style.top) || 0)) + 'px';
+}
+
+function resetPanelPlace(panelEl, key) {
+  panelEl.style.left = '';
+  panelEl.style.top = '';
+  panelEl.style.right = '';
+  localStorage.removeItem(key);
+}
+
 function makeDraggable(panelEl, gripEl, key) {
+  dragPanels.push({ panelEl, key });
+  gripEl.title = 'Drag to move. Double click to put it back.';
+  gripEl.addEventListener('dblclick', () => resetPanelPlace(panelEl, key));
   gripEl.addEventListener('pointerdown', e => {
     if (e.target.tagName === 'BUTTON') return;        // the close button is not a handle
     const r = panelEl.getBoundingClientRect();
@@ -3770,7 +3817,12 @@ function makeDraggable(panelEl, gripEl, key) {
 
   try {
     const at = JSON.parse(localStorage.getItem(key) || 'null');
-    if (at && at.left) { panelEl.style.right = 'auto'; panelEl.style.left = at.left; panelEl.style.top = at.top; }
+    if (at && at.left) {
+      panelEl.style.right = 'auto';
+      panelEl.style.left = at.left;
+      panelEl.style.top = at.top;
+      keepOnScreen(panelEl);
+    }
   } catch { /* ignore a corrupt panel position */ }
 }
 makeDraggable($('panel'), $('grip'), PANEL_KEY);
@@ -3781,6 +3833,8 @@ $('insp-close').addEventListener('click', () => { setSel([]); draw(); });
 
 /* ---------- boot ---------- */
 
+// A smaller window must not strand a panel outside it.
+window.addEventListener('resize', () => { for (const p of dragPanels) keepOnScreen(p.panelEl); });
 window.addEventListener('resize', resize);
 const fresh = !restore();
 if (fresh) {
