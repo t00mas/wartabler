@@ -25,6 +25,25 @@
   #panel h1:hover { background: #262a30; }
   #panel.dragging h1 { cursor: grabbing; }
 
+  #comms { position: absolute; right: 12px; bottom: 56px; width: 236px; z-index: 3;
+    max-height: 48vh; overflow-y: auto;
+    background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
+    backdrop-filter: blur(4px); }
+  #comms h1 { font-size: 13px; margin: -4px -4px 8px; padding: 4px; cursor: grab;
+    letter-spacing: .04em; text-transform: uppercase; color: #9aa3ad; user-select: none;
+    border-radius: 4px; background: #1e2126; }
+  #comms h1:hover { background: #262a30; }
+  #comms.dragging h1 { cursor: grabbing; }
+  #comms details.sec { border: 0; margin: 0; padding: 0; }
+  #comms details.sec + details.sec { border-top: 1px solid #33383f; margin-top: 8px; padding-top: 6px; }
+  #comms details.sec > summary { display: flex; align-items: center; gap: 6px; list-style: none;
+    cursor: pointer; margin: 2px 0; color: #9aa3ad; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .04em; }
+  #comms details.sec > summary::-webkit-details-marker { display: none; }
+  /* The logs give up height first, so the controls under them stay reachable. */
+  #comms #chat-log { max-height: 116px; }
+  #comms #dice-log { max-height: 84px; }
+
   #inspector { position: absolute; top: 12px; right: 12px; width: 244px; z-index: 3;
     max-height: calc(70vh - 24px); overflow-y: auto;
     background: #1e2126ee; border: 1px solid #33383f; border-radius: 8px; padding: 10px;
@@ -258,6 +277,9 @@
       <button class="quick" data-n="6">6</button>
     </div>
 
+    <p class="muted" id="link-moved" hidden>The chat and the dice are in their own panel while
+      the link is live. Drag it by its title bar.</p>
+
     <hr>
     <label class="check"><input type="checkbox" id="net-stun" checked>
       Use public STUN servers</label>
@@ -322,6 +344,13 @@
 
 
 <!-- The selection lives in its own panel, so you can edit a piece from any tab. -->
+<!-- While a link is live the chat and the dice move here, so they stay to hand whatever
+     tab you are working in. -->
+<div id="comms" hidden>
+  <h1 id="grip3">:: <span id="comms-title">Table talk</span></h1>
+  <div id="comms-body"></div>
+</div>
+
 <div id="inspector" hidden>
   <h1 id="grip2"><span id="insp-title">Selection</span>
     <button id="insp-close" title="Clear the selection">&times;</button></h1>
@@ -1055,6 +1084,7 @@ const STORE_KEY = 'netea-sandbox-v1';
 const CLIENT_KEY = 'netea-sandbox-client';
 const PANEL_KEY = 'netea-sandbox-panel';
 const INSPECT_KEY = 'netea-sandbox-inspector';
+const COMMS_KEY = 'wartabler-comms';
 const PROFILE_KEY = 'netea-sandbox-profiles';
 const TERRAIN_KEY = 'netea-sandbox-terrain';
 const TABLE_FORMAT = 'netea-sandbox/table';
@@ -2702,7 +2732,7 @@ function foldPanel() {
 
 function showTab(name) {
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === name);
-  if (name === 'link') { unread = 0; $('tabs').querySelector('[data-tab=link]').textContent = '2 Link'; }
+  if (name === 'link') { unread = 0; $('tabs').querySelector('[data-tab=link]').textContent = 'Link'; }
   for (const s of document.querySelectorAll('section[data-panel]')) {
     s.classList.toggle('on', s.dataset.panel === name);
   }
@@ -3361,11 +3391,37 @@ function chatLine(kind, who, text) {
 }
 
 // Something arrived while another tab was open, so mark the tab.
+// Where each moved section came from, so it can go home when the link drops.
+const commsHome = [];
+const commsOut = () => !$('comms').hidden;
+
+function setComms(popOut) {
+  if (popOut === commsOut()) return;
+  if (popOut) {
+    for (const id of ['sec-chat', 'sec-dice']) {
+      const box = $(id);
+      if (!box) continue;
+      commsHome.push({ box, parent: box.parentNode, before: box.nextSibling });
+      $('comms-body').appendChild(box);
+      box.open = true;                     // a dedicated panel has no reason to fold
+    }
+    $('link-moved').hidden = false;
+    $('comms').hidden = false;
+    unread = 0;
+    $('tabs').querySelector('[data-tab=link]').textContent = 'Link';
+  } else {
+    for (const { box, parent, before } of commsHome.splice(0)) parent.insertBefore(box, before);
+    $('link-moved').hidden = true;
+    $('comms').hidden = true;
+  }
+}
+
 function bumpUnread() {
   const tab = $('tabs').querySelector('[data-tab=link]');
-  if (tab.classList.contains('on')) return;
+  // A popped out panel is always on screen, so there is nothing to notify about.
+  if (commsOut() || tab.classList.contains('on')) return;
   unread++;
-  tab.textContent = `2 Link · ${unread}`;
+  tab.textContent = `Link · ${unread}`;
 }
 
 // The dice log is its own record: who rolled, what came up, and what it counted for.
@@ -3466,6 +3522,7 @@ function wireChannel(ch) {
     $('net-start').hidden = true;
     $('net-live').hidden = false;
     chatLine('sys', '', 'Connected. Each of you moves your own army. Terrain is shared.');
+    setComms(true);
     syncForm();
     send({ t: 'hello', name: myName() });
     // Only one side may seed, otherwise both push at once and the fuller table loses.
@@ -3474,6 +3531,7 @@ function wireChannel(ch) {
   });
   ch.addEventListener('close', () => {
     netStatus('Disconnected');
+    setComms(false);
     syncForm();
     $('net-live').hidden = true;
     $('net-start').hidden = false;
@@ -3639,6 +3697,7 @@ $('net-drop').addEventListener('click', () => {
   if (chan) chan.close();
   if (pc) pc.close();
   chan = null; pc = null; seeded = false;
+  setComms(false);
   syncForm();                        // no link means nothing is locked any more
   $('net-live').hidden = true;
   $('net-host-box').hidden = true;
@@ -3716,6 +3775,7 @@ function makeDraggable(panelEl, gripEl, key) {
 }
 makeDraggable($('panel'), $('grip'), PANEL_KEY);
 makeDraggable($('inspector'), $('grip2'), INSPECT_KEY);
+makeDraggable($('comms'), $('grip3'), COMMS_KEY);
 
 $('insp-close').addEventListener('click', () => { setSel([]); draw(); });
 
