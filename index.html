@@ -825,7 +825,6 @@
 
 <div id="move-bar">
   <b id="move-dist">0 cm</b>
-  <span class="muted" id="move-limit"></span>
   <button class="primary" id="move-ok">Confirm</button>
   <button id="move-undo">Undo</button>
 </div>
@@ -1616,11 +1615,8 @@ function showMoveBar() {
   const dist = Math.hypot(pending.dx, pending.dy);
   const lim = pending.limit;
   $('move-dist').textContent = showLen(dist);
+  // Over an allowance still colours the number, which needs no words next to it.
   $('move-dist').className = lim && dist > lim.allowMm ? 'over' : '';
-  // A sandbox measures, it does not referee: any move is accepted whatever this says.
-  $('move-limit').textContent = lim
-    ? `${lim.action.name} allowance ${showLen(lim.allowMm)}`
-    : 'no move value set, so nothing to compare';
   bar.classList.add('on');
 }
 function confirmMove() {
