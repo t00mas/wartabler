@@ -1664,7 +1664,7 @@ function crossedTerrain(x1, y1, x2, y2) {
   if (!pieces.length) return [];
   const len = Math.hypot(x2 - x1, y2 - y1);
   if (len < 1) return [];
-  const steps = Math.max(2, Math.min(300, Math.round(len / 5)));
+  const steps = Math.max(2, Math.min(200, Math.round(len / 6)));
   const found = new Map();
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -1677,6 +1677,27 @@ function crossedTerrain(x1, y1, x2, y2) {
 }
 
 const measureLen = m => Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+
+const losCache = new Map();          // line id -> { sig, names }
+
+// One cheap signature per frame beats sampling every line against every piece per frame.
+function terrainSignature() {
+  let sig = '';
+  for (const b of bases) {
+    if (isTerrain(b)) sig += `${b.id}:${b.x},${b.y},${b.w},${b.h},${b.rot},${b.terrain};`;
+  }
+  return sig;
+}
+
+function blockerNames(m, terrainSig) {
+  const sig = `${terrainSig}|${m.x1},${m.y1},${m.x2},${m.y2}`;
+  const hit = losCache.get(m.id);
+  if (hit && hit.sig === sig) return hit.names;
+  const names = crossedTerrain(m.x1, m.y1, m.x2, m.y2)
+    .map(p => TERRAIN_LABEL[p.terrain] || p.terrain);
+  losCache.set(m.id, { sig, names });
+  return names;
+}
 
 // How far a point sits from a line, in world units: used to pick a line for removal.
 function distToSegment(px, py, m) {
@@ -2259,11 +2280,11 @@ function drawCard(x, y, lines) {
 
 // A measuring laser. Bright, thin, and it names what it passes through, so a line of sight
 // argument is settled by looking rather than by talking.
-function drawMeasure(m, live) {
+function drawMeasure(m, live, terrainSig) {
   const a = toScreen(m.x1, m.y1), b = toScreen(m.x2, m.y2);
   const len = measureLen(m);
-  const blocked = crossedTerrain(m.x1, m.y1, m.x2, m.y2);
-  const colour = blocked.length ? '#ff6b5f' : '#6ee7a0';
+  const names = blockerNames(m, terrainSig);
+  const colour = names.length ? '#ff6b5f' : '#6ee7a0';
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -2282,7 +2303,6 @@ function drawMeasure(m, live) {
   }
   ctx.restore();
 
-  const names = blocked.map(p => TERRAIN_LABEL[p.terrain] || p.terrain);
   const through = names.length
     ? `through ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`
     : 'clear';
@@ -2356,8 +2376,11 @@ function draw() {
   drawGroupBadges();
   for (const b of bases) if (b.template) drawTemplate(b, sel.has(b.id));
   if (sel.size === 1 && lead()) drawKnob(lead());
-  for (const m of measures) drawMeasure(m, false);
-  if (measuring) drawMeasure(measuring, true);
+  if (measures.length || measuring) {
+    const sig = terrainSignature();
+    for (const m of measures) drawMeasure(m, false, sig);
+    if (measuring) drawMeasure(measuring, true, sig);
+  }
 
   if (ghosts) {
     const b0 = bases.find(x => x.id === ghosts[0].id);
@@ -2420,7 +2443,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (tool === 'measure') {
-    measuring = { x1: w.x, y1: w.y, x2: w.x, y2: w.y };
+    measuring = { id: 'live', x1: w.x, y1: w.y, x2: w.x, y2: w.y };
     draw();
     return;
   }
@@ -3087,6 +3110,7 @@ $('measure-tool').addEventListener('click', () => setTool(tool === 'measure' ? '
 $('measure-clear').addEventListener('click', () => {
   const mine = measures.filter(m => m.owner === clientId).length;
   if (!mine) return;
+  for (const m of measures) if (m.owner === clientId) losCache.delete(m.id);
   measures = measures.filter(m => m.owner !== clientId);
   commit();
 });
@@ -3240,6 +3264,12 @@ $('size').addEventListener('change', () => {
   applyAll(b => { b.w = s.w; b.h = s.h; });
 });
 
+// Group records outlive their stands otherwise, and a long game would collect them.
+function pruneGroups() {
+  const live = new Set(bases.map(b => b.gkey).filter(Boolean));
+  for (const key of Object.keys(groups)) if (!live.has(key)) delete groups[key];
+}
+
 function deleteSel() {
   const doomed = selBases().filter(movable);
   if (!doomed.length) return;
@@ -3247,6 +3277,8 @@ function deleteSel() {
   if (doomed.length > 2 && !confirm(`Delete ${doomed.length} pieces? This cannot be undone.`)) return;
   const gone = new Set(doomed.map(b => b.id));
   bases = bases.filter(b => !gone.has(b.id));
+  for (const id of gone) losCache.delete(id);
+  pruneGroups();
   sel.clear();
   pending = null;
   showMoveBar();
