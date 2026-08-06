@@ -225,20 +225,20 @@
 
     <div id="net-host-box" hidden>
       <div class="row"><button id="net-cancel-host">Cancel</button></div>
-      <label for="net-offer">Step 1. Send this invite code to your opponent</label>
+      <label for="net-offer">Send this invite code</label>
       <textarea id="net-offer" readonly style="min-height:70px"></textarea>
-      <div class="row" style="margin-top:6px"><button id="net-copy-offer">Copy invite code</button></div>
-      <label for="net-answer-in">Step 2. Paste the reply code they send back</label>
+      <div class="row" style="margin-top:6px"><button id="net-copy-offer">Copy code</button></div>
+      <label for="net-answer-in">Paste the reply code</label>
       <textarea id="net-answer-in" style="min-height:70px"></textarea>
       <div class="row" style="margin-top:6px"><button class="primary" id="net-accept">Connect</button></div>
     </div>
 
     <div id="net-join-box" hidden>
       <div class="row"><button id="net-cancel-join">Cancel</button></div>
-      <label for="net-offer-in">Step 1. Paste the invite code you were sent</label>
+      <label for="net-offer-in">Paste the invite code</label>
       <textarea id="net-offer-in" style="min-height:70px"></textarea>
       <div class="row" style="margin-top:6px"><button class="primary" id="net-make-answer">Make reply code</button></div>
-      <label for="net-answer">Step 2. Send this reply code back</label>
+      <label for="net-answer">Send this reply code</label>
       <textarea id="net-answer" readonly style="min-height:70px"></textarea>
       <div class="row" style="margin-top:6px"><button id="net-copy-answer">Copy reply code</button></div>
     </div>
@@ -2174,8 +2174,9 @@ function drawGroupBadges() {
   for (const b of bases) {
     if (!b.gkey) continue;
     const e = byTag.get(b.gkey) ||
-      { n: 0, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, color: b.color };
+      { n: 0, models: [], minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, color: b.color };
     e.n++;
+    e.models.push(b);
     e.minX = Math.min(e.minX, b.x - b.w / 2);
     e.minY = Math.min(e.minY, b.y - b.h / 2);
     e.maxX = Math.max(e.maxX, b.x + b.w / 2);
@@ -2185,16 +2186,24 @@ function drawGroupBadges() {
 
   // Blast markers sit on the formation, spread around its edge, so a formation under fire
   // reads at a glance and a broken one is unmistakable.
-  for (const [tag, e] of byTag) {
-    const g = groups[tag];
-    if (!g || !g.bm) continue;
-    const tl = toScreen(e.minX, e.minY), br = toScreen(e.maxX, e.maxY);
-    const n = Math.min(g.bm, MAX_BURSTS);
-    const broken = g.bm >= e.n;
-    const r = broken ? 11 : 9;
-    const pad = r * 0.55;                          // sit just outside the edge, off the labels
-    for (const p of edgePoints(tl.x - pad, tl.y - pad, br.x + pad, br.y + pad, n)) {
-      drawBurst(p.x, p.y, r);
+  if (hasCounter()) {
+    for (const [tag, e] of byTag) {
+      const g = groups[tag];
+      if (!g || !g.bm) continue;
+      const broken = g.bm >= e.n;
+      const r = broken ? 11 : 9;
+      // One marker per model, then a second ring, so a marker always sits on a model. The
+      // old ring around the whole group drifted far from everything once a group spread out.
+      const members = e.models;
+      const n = Math.min(g.bm, MAX_BURSTS);
+      for (let i = 0; i < n; i++) {
+        const b = members[i % members.length];
+        const ring = Math.floor(i / members.length);
+        const p = toScreen(b.x, b.y);
+        const off = Math.max(b.w, b.h) / 2 * cam.zoom + r * 0.7 + ring * r * 1.6;
+        const a = (-3 * Math.PI) / 4 + ring * 0.6;   // up and left of the model
+        drawBurst(p.x + Math.cos(a) * off, p.y + Math.sin(a) * off, r);
+      }
     }
   }
   ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
@@ -2205,8 +2214,8 @@ function drawGroupBadges() {
     const broken = g.bm >= e.n;
     const parts = [];
     if (g.action) parts.push(actionOf(g.action).name.toUpperCase());
-    if (g.bm > MAX_BURSTS) parts.push(`BM ${g.bm}`);   // too many to count by eye
-    if (broken) parts.push('BROKEN');
+    if (hasCounter() && g.bm > MAX_BURSTS) parts.push(`${g.bm}`);   // too many to count by eye
+    if (hasCounter() && broken) parts.push('BROKEN');
     const txt = parts.join(' · ');
     if (!txt) continue;
     const p = toScreen(e.minX, e.minY);
@@ -2979,10 +2988,15 @@ function syncFormationBox() {
   $('bm-count').textContent = g.bm;
   const broken = g.bm >= units;
   const v = words();
-  const cname = hasCounter() ? GAME.counters.name.toLowerCase() : 'markers';
-  $('bm-state').textContent = `${units} ${v.models}. ` + (!hasCounter() ? '' :
-    (broken ? `Broken: ${cname} equal or beat the ${v.model.toLowerCase()} count.`
-            : `Broken at ${units}.`));
+  const noun = units === 1 ? v.model.toLowerCase() : v.models;
+  if (!hasCounter()) {
+    $('bm-state').textContent = `${units} ${noun}.`;
+  } else {
+    const cname = GAME.counters.name.toLowerCase();
+    $('bm-state').textContent = `${units} ${noun}. ` +
+      (broken ? `Broken: ${cname} equal or beat the ${v.model.toLowerCase()} count.`
+              : `Broken at ${units}.`);
+  }
   $('bm-state').className = broken ? 'muted warn' : 'muted';
 }
 
@@ -3120,8 +3134,7 @@ function syncOwnership(picked) {
   for (const id of OWNER_LOCKED) $(id).disabled = theirs;
   $('own-note').hidden = !theirs;
   if (theirs) {
-    $('own-note').textContent = `These stands belong to ${peerName}. Only they can move them. ` +
-      'You can still set blast markers and damage, and the change is sent to them.';
+    $('own-note').textContent = `These belong to ${peerName}. Only they can move them.`
   }
 }
 
@@ -3182,8 +3195,9 @@ bind('w', (b, v) => {
   if (n >= 1 && Number.isFinite(n) && (b.terrain === 'road' || n <= 300)) b.w = n;
 });
 bind('h', (b, v) => { if (+v >= 1 && +v <= 300) b.h = +v; });
-bind('speed', (b, v) => { if (+v >= 0 && +v <= 200) b.speed = +v; });
-bind('dc', (b, v) => { if (+v >= 0 && +v <= 30) b.dc = +v; });
+const statMax = key => (statOf(key) || {}).max || 99;
+bind('speed', (b, v) => { if (+v >= 0 && +v <= statMax('speed')) b.speed = +v; });
+bind('dc', (b, v) => { if (+v >= 0 && +v <= statMax('dc')) b.dc = +v; });
 // Label and description stay single stand edits; the form hides them for a multi-selection.
 $('label').addEventListener('input', () => { const b = lead(); if (b) { b.label = $('label').value; commit(); } });
 $('desc').addEventListener('input', () => { const b = lead(); if (b) { b.desc = $('desc').value; commit(); } });
@@ -3655,7 +3669,7 @@ $('net-host').addEventListener('click', async () => {
     await pc.setLocalDescription(await pc.createOffer());
     await gathered(pc);
     $('net-offer').value = await encodeCode({ role: 'offer', sdp: pc.localDescription });
-    netStatus('Invite code ready. Send it, then paste their reply.');
+    netStatus('Invite code ready.');
   } catch (err) {
     netStatus('Could not create a session: ' + err.message);
   }
