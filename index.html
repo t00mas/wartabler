@@ -3594,6 +3594,8 @@ function wireChannel(ch) {
     $('net-start').hidden = true;
     $('net-live').hidden = false;
     chatLine('sys', '', 'Connected. Each of you moves your own army. Terrain is shared.');
+    outSeq = 0; inSeq = 0;
+    knownPieces = new Map(); knownGroups = new Map(); knownLines = new Map(); knownBoard = '';
     setComms(true);
     syncForm();
     send({ t: 'hello', name: myName() });
@@ -3641,11 +3643,15 @@ function wireChannel(ch) {
         diceLine(m.name || peerName, dice.length, +m.target || 0, dice, true);
       }
     } else if (m.t === 'need') {
-      send({ t: 'state', s: snapshot() });
+      sendWholeState();
       chatLine('sys', '', `Sent the table to ${peerName}.`);
     } else if (m.t === 'state') {
+      inSeq = +m.v || 0;                 // their counter continues from this table
       applyRemoteState(m.s);
-      if (netRole === 'guest' && !seeded) { seeded = true; sendState(); }
+      // The peer knows nothing of my own pieces yet, so the reply carries all of them.
+      if (netRole === 'guest' && !seeded) { seeded = true; sendWholeState(); }
+    } else if (m.t === 'delta') {
+      applyDelta(m);
     }
   });
 }
@@ -3663,20 +3669,134 @@ function send(obj) {
 // late, or never, is repaired by the next change.
 const SEND_GAP = 120;
 let lastSent = 0;
+// What the peer already knows about the part of the table I answer for: my own pieces, my
+// own lines and formations, and the shared terrain. Sending the whole table on every change
+// costs hundreds of kilobytes once an army is large, so only the difference travels.
+let knownPieces = new Map();       // id -> JSON of the piece as the peer last saw it
+let knownGroups = new Map();
+let knownLines = new Map();
+let knownBoard = '';
+let outSeq = 0;                    // my delta counter, so a gap is detectable
+let inSeq = 0;                     // the last delta counter I accepted
+
+// Terrain belongs to the table, so both players may edit it and both describe it.
+const syncable = b => mine(b) || isTerrain(b);
+
+function currentSync() {
+  const pieces = new Map();
+  for (const b of bases) if (syncable(b)) pieces.set(b.id, JSON.stringify(b));
+  const gkeys = new Set(bases.filter(b => syncable(b) && b.gkey).map(b => b.gkey));
+  const grps = new Map();
+  for (const key of gkeys) if (groups[key]) grps.set(key, JSON.stringify(groups[key]));
+  const lines = new Map();
+  for (const m of measures) if (m.owner === clientId) lines.set(m.id, JSON.stringify(m));
+  return { pieces, grps, lines, board: JSON.stringify(board) };
+}
+
+// The baseline becomes what the peer now knows, which is everything I just sent.
+function markKnown(state) {
+  knownPieces = state.pieces;
+  knownGroups = state.grps;
+  knownLines = state.lines;
+  knownBoard = state.board;
+}
+
+function buildDelta() {
+  const now = currentSync();
+  const put = [], drop = [];
+  for (const [id, json] of now.pieces) if (knownPieces.get(id) !== json) put.push(JSON.parse(json));
+  for (const id of knownPieces.keys()) if (!now.pieces.has(id)) drop.push(id);
+
+  const grp = {}, gdrop = [];
+  for (const [key, json] of now.grps) if (knownGroups.get(key) !== json) grp[key] = JSON.parse(json);
+  for (const key of knownGroups.keys()) if (!now.grps.has(key)) gdrop.push(key);
+
+  const lput = [], ldrop = [];
+  for (const [id, json] of now.lines) if (knownLines.get(id) !== json) lput.push(JSON.parse(json));
+  for (const id of knownLines.keys()) if (!now.lines.has(id)) ldrop.push(id);
+
+  const board = now.board === knownBoard ? null : JSON.parse(now.board);
+  const empty = !put.length && !drop.length && !lput.length && !ldrop.length &&
+                !gdrop.length && !Object.keys(grp).length && !board;
+  if (empty) { markKnown(now); return null; }     // nothing moved, so nothing to say
+  markKnown(now);
+  return { t: 'delta', v: ++outSeq, put, drop, grp, gdrop, lput, ldrop, board };
+}
+
+// A full table, for the first exchange and for Push my table. It also resets the baseline.
+function sendWholeState() {
+  markKnown(currentSync());
+  send({ t: 'state', v: ++outSeq, s: snapshot() });
+}
+
 function sendState() {
   if (applyingRemote || !chan || chan.readyState !== 'open') return;
+  const flush = () => {
+    const delta = buildDelta();
+    if (delta) send(delta);
+  };
   const now = performance.now();
   if (now - lastSent >= SEND_GAP) {
     lastSent = now;
-    send({ t: 'state', s: snapshot() });
+    flush();
     return;
   }
   if (sendTimer) return;
   sendTimer = setTimeout(() => {
     sendTimer = null;
     lastSent = performance.now();
-    if (!applyingRemote) send({ t: 'state', s: snapshot() });
+    if (!applyingRemote) flush();
   }, SEND_GAP - (now - lastSent));
+}
+
+// Insert respecting the layers: terrain paints under the stands.
+function placePiece(piece) {
+  const at = bases.findIndex(b => b.id === piece.id);
+  if (at >= 0) { bases[at] = piece; return; }
+  if (isTerrain(piece)) bases.unshift(piece); else bases.push(piece);
+}
+
+// A delta describes only the sender's own pieces and the shared terrain, so it can be
+// applied straight in. A gap in the counter means a message was lost with the channel, and
+// the only safe answer is to ask for the whole table again.
+function applyDelta(m) {
+  if ((+m.v || 0) !== inSeq + 1) {
+    send({ t: 'need' });
+    return;
+  }
+  inSeq = +m.v;
+  const keepSel = [...sel];
+  applyingRemote = true;
+  try {
+    for (const raw of m.put || []) {
+      if (mine(raw) && !isTerrain(raw)) continue;   // a peer never rewrites my own pieces
+      placePiece(makeBase(raw));
+    }
+    if (m.drop && m.drop.length) {
+      const gone = new Set(m.drop);
+      bases = bases.filter(b => !(gone.has(b.id) && !(mine(b) && !isTerrain(b))));
+      for (const id of gone) losCache.delete(id);
+    }
+    for (const [key, value] of Object.entries(m.grp || {})) groups[key] = value;
+    for (const key of m.gdrop || []) delete groups[key];
+    for (const raw of m.lput || []) {
+      if (raw.owner === clientId) continue;
+      const at = measures.findIndex(x => x.id === raw.id);
+      if (at >= 0) measures[at] = raw; else measures.push(raw);
+      losCache.delete(raw.id);
+    }
+    if (m.ldrop && m.ldrop.length) {
+      const gone = new Set(m.ldrop);
+      measures = measures.filter(x => !(gone.has(x.id) && x.owner !== clientId));
+      for (const id of gone) losCache.delete(id);
+    }
+    if (m.board) { Object.assign(board, m.board); syncBoardForm(); }
+    setSel(keepSel.filter(id => bases.some(b => b.id === id)));
+    persist();
+    draw();
+  } finally {
+    applyingRemote = false;
+  }
 }
 
 // Merge, never overwrite. You stay the authority on your own army: their message brings
@@ -3795,7 +3915,11 @@ $('net-drop').addEventListener('click', () => {
   netStatus('Not connected');
 });
 
-$('net-push').addEventListener('click', () => { sendState(); chatLine('sys', '', 'Table pushed.'); });
+$('net-push').addEventListener('click', () => {
+  if (!chan || chan.readyState !== 'open') return;
+  sendWholeState();
+  chatLine('sys', '', 'Table pushed.');
+});
 
 const copyTo = async (id, btn) => {
   const text = $(id).value;
